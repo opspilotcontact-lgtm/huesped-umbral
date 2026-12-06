@@ -21,7 +21,7 @@ import { Manos } from './manos.js';
 import { CamaraFisica } from './f2/camara.js';
 import { Cubeta } from './f2/cubeta.js';
 import { Sal } from './f2/sal.js';
-import { Fax } from './f2/fax.js';
+import { Fax, crearHoja } from './f2/fax.js';
 import { Cuerda } from './f2/cuerda.js';
 import { Dinamo } from './f2/dinamo.js';
 import { Cuaderno, crearPaginaSuelta } from './f2/cuaderno.js';
@@ -152,6 +152,7 @@ function nivelOscuridad(i) {
 
 function colocarWalkie(t) {
   if (walkieColocado) return;
+  if (FASE4) return colocarPuestoF4(t);
   const mesa = casa.buscarMesa(cabeza);
   if (mesa) {
     walkie.position.copy(mesa.pos).add(new THREE.Vector3(0.05, 0.002, 0.03));
@@ -176,6 +177,95 @@ function colocarWalkie(t) {
     hacerPapel(qsl.children[0]);
   }
 }
+
+// F4 · El puesto de radioaficionado, ordenado: el walkie de pie en su cargador, la tarjeta QSL apoyada en el
+// cargador, el cuaderno de Pilar cerrado y a escuadra con el canto de la mesa, la sal detrás y, a la derecha, el
+// sitio del parte. Todo mira hacia ti desde el canto de la mesa más cercano. La tarjeta, el cuaderno y la sal
+// empiezan ocultos: salen cuando la historia los nombra (Historia.puestoPorFases), y solo cuando no miras.
+let puestoF4 = null;
+const cargador = FASE4 ? crearCargador() : null;
+const SITIOS = { walkie: [-0.07, 0.012, 0], qsl: [0.045, 0.0738, -0.012], cuaderno: [-0.28, 0, 0.04], sal: [0.06, 0, -0.12], parte: [0.27, 0.0015, 0.05] };
+function sitioPuesto(nombre) {
+  const [x, y, z] = SITIOS[nombre];
+  return new THREE.Vector3(x, y, z).applyAxisAngle(new THREE.Vector3(0, 1, 0), puestoF4.yaw).add(puestoF4.origen);
+}
+function colocarPuestoF4(t) {
+  const mesa = casa.buscarMesa(cabeza);
+  let origen = null, yaw = 0;
+  if (mesa) {
+    const b = cantoCercano(mesa.info, cabeza);
+    if (b) { origen = b.origen; yaw = Math.atan2(b.n.x, b.n.z); }
+    else { origen = mesa.pos.clone(); const f = cabeza.clone().sub(mesa.pos).setY(0); yaw = Math.atan2(f.x, f.z); }
+    origen.y = mesa.pos.y + 0.002;
+    informe.log(`Puesto en la mesa (${mesa.pos.y.toFixed(2)} m): esta es la habitación del puesto`);
+  } else if (t - tInicio > 8) {
+    const f = dirOjo.clone(); f.y = 0; f.normalize();
+    origen = cabeza.clone().addScaledVector(f, 1); origen.y = 0;
+    yaw = Math.atan2(-f.x, -f.z);
+    informe.log('Sin mesa: el puesto en el suelo, a 1 m');
+  }
+  if (!origen) return;
+  puestoF4 = { origen, yaw };
+  cargador.position.copy(origen); cargador.rotation.set(0, yaw, 0); scene.add(cargador);
+  walkie.position.copy(sitioPuesto('walkie')); walkie.rotation.set(0, yaw, 0);
+  walkie.visible = walkieColocado = true;
+  inicio.copy(walkie.position);
+  // la tarjeta, de pie en la ranura del cargador e inclinada hacia atrás
+  qsl.position.copy(sitioPuesto('qsl')); qsl.rotation.set(-0.28, yaw, 0, 'YXZ');
+  cuaderno.grupo.position.copy(sitioPuesto('cuaderno')); cuaderno.grupo.rotation.set(0, yaw, 0);
+  sal.bote.position.copy(sitioPuesto('sal')); sal.bote.rotation.set(0, yaw, 0);
+  for (const o of [qsl, cuaderno.grupo, sal.bote]) { o.visible = false; scene.add(o); }
+  hacerPapel(qsl.children[0]);
+}
+// El canto de la mesa más cercano a ti (con sitio para el puesto): el punto de partida, metido 24 cm hacia dentro,
+// y la normal del canto hacia fuera (hacia ti)
+function cantoCercano(info, desde) {
+  const pol = info.poligono;
+  if (!pol || pol.length < 3) return null;
+  const pts = pol.map(q => new THREE.Vector3(q.x, 0, q.z).applyMatrix4(info.matriz).setY(0));
+  const centro = pts.reduce((s, p) => s.add(p), new THREE.Vector3()).divideScalar(pts.length);
+  const yo = desde.clone().setY(0);
+  let mejor = null;
+  for (let i = 0; i < pts.length; i++) {
+    const a = pts[i], b = pts[(i + 1) % pts.length], ab = b.clone().sub(a), largo = ab.length();
+    if (largo < 0.05) continue;
+    const u = ab.divideScalar(largo);
+    const s = THREE.MathUtils.clamp(yo.clone().sub(a).dot(u), 0, largo);
+    const d = a.clone().addScaledVector(u, s).distanceTo(yo) + (largo < 0.75 ? 1 : 0); // un canto corto no cabe
+    if (mejor && d >= mejor.d) continue;
+    const n = new THREE.Vector3(u.z, 0, -u.x);
+    const medio = a.clone().addScaledVector(u, largo / 2);
+    if (n.dot(medio.clone().sub(centro)) < 0) n.negate();
+    const margen = Math.min(0.38, largo / 2);
+    const p = a.clone().addScaledVector(u, THREE.MathUtils.clamp(s, margen, largo - margen));
+    const fondo = medio.clone().sub(centro).dot(n); // del canto al centro de la mesa
+    mejor = { d, n, origen: p.addScaledVector(n, -Math.min(0.24, fondo * 0.9)) };
+  }
+  return mejor;
+}
+// El cargador del walkie: una peana de plástico con su hueco, el piloto y la ranura de la tarjeta
+function crearCargador() {
+  const g = new THREE.Group();
+  const plastico = new THREE.MeshStandardMaterial({ color: 0x252322, roughness: 0.7 });
+  const base = new THREE.Mesh(new THREE.BoxGeometry(0.23, 0.03, 0.085), plastico); base.position.set(-0.005, 0.015, 0);
+  const delante = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.024, 0.008), plastico); delante.position.set(-0.07, 0.042, 0.034);
+  const detras = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.05, 0.008), plastico); detras.position.set(-0.07, 0.055, -0.034);
+  const ranura = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.002, 0.006), new THREE.MeshStandardMaterial({ color: 0x0a0a0a, roughness: 1 })); ranura.position.set(0.045, 0.0305, 0);
+  const piloto = new THREE.Mesh(new THREE.SphereGeometry(0.0028, 8, 6), new THREE.MeshStandardMaterial({ color: 0x1a2a10, emissive: 0x7fbf3a, emissiveIntensity: 0.6 })); piloto.position.set(-0.02, 0.031, 0.036);
+  const etiqueta = new THREE.Mesh(new THREE.PlaneGeometry(0.05, 0.012), new THREE.MeshStandardMaterial({ color: 0x8a8273, roughness: 0.8 })); etiqueta.position.set(0.06, 0.016, 0.0426);
+  g.add(base, delante, detras, ranura, piloto, etiqueta);
+  g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  g.userData.nombre = 'cargador del walkie';
+  return g;
+}
+// soltar el walkie cerca del cargador: vuelve a su hueco
+if (FASE4) manos.zona(obj => {
+  if (obj !== walkie || !puestoF4) return false;
+  const s = sitioPuesto('walkie');
+  if (obj.position.distanceTo(s) > 0.14) return false;
+  obj.position.copy(s); obj.rotation.set(0, puestoF4.yaw, 0);
+  return true;
+});
 
 // ---------- umbrales y mapa ----------
 tiza.alUmbral = (u, viejo) => {
@@ -460,8 +550,23 @@ function crearHistoria() {
   const j = {
     get cabeza() { return cabeza; }, get dirOjo() { return dirOjo; }, get sala() { return salaActual; },
     get puesto() { return walkieColocado && mapa.listo ? mapa.salaEn(inicio) : null; }, get inicio() { return inicio; },
-    get walkieColocado() { return walkieColocado; }, get largo() { return largo; }, U,
+    get walkieColocado() { return walkieColocado; }, get largo() { return largo; }, U, scene,
     empezarNoche: () => empezarNoche(reloj.elapsedTime), vibrar,
+    // la guía (pista de luz, partes, el puesto): los objetos que la historia puede señalar
+    objetos: { walkie, tiza: barraTiza, qsl, cuaderno: cuaderno.grupo, sal: sal.bote, fax: fax.grupo, camara: camaraF.grupo, cubeta: cubeta.grupo },
+    reparto: nombre => reparto.objetos.find(o => o.nombre === nombre && o.aparecido)?.obj || null,
+    // el parte de la tiza: una hoja del fax que ya está en la mesa del puesto, a la derecha del cargador
+    ponerParte: contenido => {
+      if (!puestoF4) return null;
+      const hoja = crearHoja(contenido).malla;
+      const g = new THREE.Group(); g.add(hoja);
+      g.userData.nombre = 'parte de Tomás';
+      hacerPapel(hoja);
+      manos.registrar(g, { radio: 0.12, plano: true, pos: [0, 0.03, -0.12], rot: [-0.9, 0, 0] });
+      g.position.copy(sitioPuesto('parte')); g.rotation.set(-Math.PI / 2, puestoF4.yaw, 0, 'YXZ');
+      scene.add(g);
+      return g;
+    },
     crearPapel: texto => {
       const g = crearPaginaSuelta(texto, 0);
       hacerPapel(g.userData.papel);
@@ -473,6 +578,7 @@ function crearHistoria() {
     },
   };
   historia = new Historia({ emisora, fax, camaraF, camara, sal, tiza, radio, cubeta, dinamo, manos, informe, renderer, j });
+  reparto.permitir = nombre => historia.permitido(nombre);
   window.__f2.emisora = emisora; window.__f2.historia = historia;
 }
 

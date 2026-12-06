@@ -250,14 +250,16 @@ function respuesta(foto) {
   return 'Umbral: recibida. Ese marco está limpio. Pero no te fíes: cambia de sitio. Sigue buscando la cámara en las otras habitaciones. T.';
 }
 
-function crearHoja(contenido) {
+// cabecera: false (sin cabecera), una cadena (F4: «PARTE · 23:40») o, por defecto, la de la harinera
+export function crearHoja(contenido) {
   const texto = typeof contenido === 'string' ? contenido : contenido.texto || '';
   const imagen = typeof contenido === 'string' ? null : contenido.imagen, cabecera = typeof contenido === 'string' || contenido.cabecera !== false;
   const W = 512, H = 720, c = document.createElement('canvas'); c.width = W; c.height = H;
   const x = c.getContext('2d');
   x.fillStyle = '#ece9e0'; x.fillRect(0, 0, W, H);
   x.fillStyle = '#1a1a1a'; x.font = '18px monospace';
-  if (cabecera) { x.fillText('14-11-86 03:12  DE: HARINERA STA. ROSA', 16, 30); x.fillText('PAG. 01', 420, 30); }
+  if (cabecera && typeof contenido.cabecera === 'string') { x.fillText(contenido.cabecera, 16, 30); x.fillText('DE: LECHUZA', 370, 30); }
+  else if (cabecera) { x.fillText('14-11-86 03:12  DE: HARINERA STA. ROSA', 16, 30); x.fillText('PAG. 01', 420, 30); }
   let y = 110;
   if (imagen) { const a = Math.min((W - 40) / imagen.width, 440 / imagen.height); x.drawImage(imagen, (W - imagen.width * a) / 2, cabecera ? 50 : 30, imagen.width * a, imagen.height * a); y = (cabecera ? 50 : 30) + imagen.height * a + 50; }
   x.font = 'italic 34px "Segoe Script", "Bradley Hand", cursive';
