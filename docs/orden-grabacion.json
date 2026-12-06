@@ -1,125 +1,617 @@
 [
- "T01",
- "T02",
- "T03",
- "T04",
- "T05a",
- "T05b",
- "T06",
- "T07",
- "T08",
- "T09",
- "T10",
- "T11",
- "T12",
- "T12b",
- "T13",
- "T14",
- "T15",
- "T16",
- "T17",
- "T18",
- "T19",
- "T20",
- "R01",
- "R02",
- "R03",
- "R04",
- "R05",
- "R06",
- "N01",
- "N03",
- "K01",
- "K02",
- "K03",
- "K04",
- "K05",
- "K06",
- "K07",
- "T21",
- "T22",
- "T23",
- "T24",
- "T25",
- "T26",
- "T27",
- "T28",
- "T29",
- "T50",
- "T51",
- "T52",
- "T53",
- "T54",
- "T30",
- "T31",
- "T32",
- "T33",
- "T34",
- "T35",
- "A01",
- "A02",
- "A03",
- "A04",
- "A05",
- "T40",
- "T41",
- "T42",
- "T43",
- "F00",
- "F01",
- "F02",
- "F03",
- "F04",
- "F05",
- "F06",
- "F07",
- "F08",
- "F09",
- "F10",
- "F11",
- "hab_dormitorio",
- "hab_bano",
- "hab_cocina",
- "hab_salon",
- "hab_pasillo",
- "hab_otra",
- "T05h_2200",
- "T05h_2215",
- "T05h_2230",
- "T05h_2245",
- "T05h_2300",
- "T05h_2315",
- "T05h_2330",
- "T05h_2345",
- "T05h_0000",
- "T05h_0015",
- "T05h_0030",
- "T05h_0045",
- "T05h_0100",
- "T05h_0115",
- "T05h_0130",
- "T05h_0145",
- "T05h_0200",
- "T05h_0215",
- "T05h_0230",
- "T05h_0245",
- "T05h_0300",
- "T05h_0315",
- "T05h_0330",
- "T05h_0345",
- "T05h_0400",
- "T05h_0415",
- "T05h_0430",
- "T05h_0445",
- "T05h_0500",
- "T05h_0515",
- "T05h_0530",
- "T05h_0545",
- "T05h_0600",
- "T05h_0615",
- "T05h_0630",
- "T05h_0645",
- "C01",
- "C02",
- "C04"
+ {
+  "clave": "T01",
+  "texto": "Aquí Lechuza, canal siete. ¿Me recibe alguien? Cambio.",
+  "tipo": "frase"
+ },
+ {
+  "clave": "T02",
+  "texto": "Sé que hay alguien. Se te ha encendido la luz verde. Aprieta el botón del costado y habla. Cambio.",
+  "tipo": "frase"
+ },
+ {
+  "clave": "T03",
+  "texto": "¡Recibido! Dios mío… recibido. No, no me digas tu nombre. Por radio no se dan nombres. Te voy a llamar Umbral. Di «aquí Umbral, cambio», y suelta el botón. Cambio.",
+  "tipo": "frase"
+ },
+ {
+  "clave": "T04",
+  "texto": "Espera a que acabe, Umbral. Por radio se habla de uno en uno. Cuando oigas «cambio», te toca. Cambio.",
+  "tipo": "frase"
+ },
+ {
+  "clave": "T05a",
+  "texto": "Fuerte y claro. Oye, ¿qué hora tienes ahí? Yo tengo…",
+  "tipo": "frase"
+ },
+ {
+  "clave": "T05b",
+  "texto": "La misma. Aquí es catorce de noviembre del ochenta y seis. Y por cómo suenas, tú no estás en el ochenta y seis. Cambio.",
+  "tipo": "frase"
+ },
+ {
+  "clave": "T06",
+  "texto": "No sé cómo me oyes y me da igual. Escúchame bien: esta noche algo va a intentar entrar en tu casa. Igual que entró en la mía. Cambio.",
+  "tipo": "frase"
+ },
+ {
+  "clave": "T07",
+  "texto": "No me preguntes qué es. No hay tiempo. Mira encima de tu mesa. ¿Hay una tiza? Cambio.",
+  "tipo": "frase"
+ },
+ {
+  "clave": "T08",
+  "texto": "Cógela. Ve a la puerta de esa habitación y pinta una raya en el marco, de arriba abajo. Por dentro. Cambio.",
+  "tipo": "frase"
+ },
+ {
+  "clave": "T09",
+  "texto": "Eso es. Así sabe que esa puerta tiene dueño. Ahora las ventanas. Y el espejo grande, si tienes. Todo lo que dé a otro sitio. Cambio.",
+  "tipo": "frase"
+ },
+ {
+  "clave": "T10",
+  "texto": "Te oigo distinto. ¿Te has movido? Bien. Marca también ahí. Todo por donde vayas a pasar esta noche. Cambio.",
+  "tipo": "frase"
+ },
+ {
+  "clave": "T11",
+  "texto": "¿Ha sonado algo? Lo he oído por la radio. Aquí, en la oficina, tengo el fax encendido. Si en tu casa hay un aparato beige con un auricular… no lo toques todavía. Cambio.",
+  "tipo": "frase"
+ },
+ {
+  "clave": "T12",
+  "texto": "Ya está. Umbral, ahora va a pasar una cosa y no quiero que te asustes. A mí me pasó a las tres menos cuarto. La luz. Cambio.",
+  "tipo": "frase"
+ },
+ {
+  "clave": "T12b",
+  "texto": "Umbral, no te entretengas. Las puertas y las ventanas. Las que veas. Cambio.",
+  "tipo": "frase"
+ },
+ {
+  "clave": "T13",
+  "texto": "Umbral. ¿Sigues ahí? Al lado de la radio hay una linterna de manivela. Cógela y dale vueltas. Pero lejos de las puertas, que lo oye. Cambio.",
+  "tipo": "frase"
+ },
+ {
+  "clave": "T14",
+  "texto": "Calla. Calla. ¿Lo oyes tú también? No te muevas. Cambio.",
+  "tipo": "frase"
+ },
+ {
+  "clave": "T15",
+  "texto": "Bien. Ya estás. Te voy a mandar una cosa por el fax. El papel es más seguro que la radio. Ve a por él. Cambio.",
+  "tipo": "frase"
+ },
+ {
+  "clave": "T16",
+  "texto": "¿Lo tienes? Esa máquina era de Pilar. Mi mujer. Búscala donde se guardan las cosas que no se usan. Cambio.",
+  "tipo": "frase"
+ },
+ {
+  "clave": "T17",
+  "texto": "¿La tienes? Tiene una foto dentro, ¿verdad? Siempre dejaba una a medio sacar. Tira de ella. ¿Qué se ve? Nada raro, ¿no? Así salían todas. Cambio.",
+  "tipo": "frase"
+ },
+ {
+  "clave": "T18",
+  "texto": "Esa es mi cocina. En marzo. Ella me la enseñó y yo no vi nada. Mírala tú. En la puerta. Cambio.",
+  "tipo": "frase"
+ },
+ {
+  "clave": "T19",
+  "texto": "Pilar decía que la película ve lo que el ojo no. Antes de entrar en un cuarto, mira por el visor. Si ves algo, hazle una foto, revélala, sécala y mándamela. Seca, que el fax se atasca. Tengo sus apuntes. Sabré qué hacer. Cambio.",
+  "tipo": "frase"
+ },
+ {
+  "clave": "T20",
+  "texto": "No lo mires mucho. Un poco, sí: eso lo para. Mucho, no. Cambio.",
+  "tipo": "frase"
+ },
+ {
+  "clave": "R01",
+  "texto": "Pilar las revelaba otra vez. En el lavabo, en una cubeta, con agua y un puñado de sal. Decía que la sal lo fija. Ve donde pintaste la cruz. Cambio.",
+  "tipo": "frase"
+ },
+ {
+  "clave": "R02",
+  "texto": "Abre el grifo. Hasta la mitad. Ahora la sal: un puñado, no más, que la vas a necesitar. Cambio.",
+  "tipo": "frase"
+ },
+ {
+  "clave": "R03",
+  "texto": "Métela y mece la cubeta. Despacio, como quien mece una cuna. Y no levantes la vista: encima tienes el espejo. Cambio.",
+  "tipo": "frase"
+ },
+ {
+  "clave": "R04",
+  "texto": "Despacio, Umbral. Si la mueves así, se emborrona. Cambio.",
+  "tipo": "frase"
+ },
+ {
+  "clave": "R05",
+  "texto": "Sacúdela, o cuélgala en la cuerda del pasillo. Sacudir es rápido, pero suena. Cambio.",
+  "tipo": "frase"
+ },
+ {
+  "clave": "R06",
+  "texto": "Esa no te va a enseñar nada. Sin sal no sale. Cambio.",
+  "tipo": "frase"
+ },
+ {
+  "clave": "N01",
+  "texto": "El número de la oficina está en mi tarjeta. No te lo digo por radio: nos escucha. Búscalo en mis papeles. Cambio.",
+  "tipo": "frase"
+ },
+ {
+  "clave": "N03",
+  "texto": "¡Me está sonando el fax! Eres tú. Mete la foto. Cambio.",
+  "tipo": "frase"
+ },
+ {
+  "clave": "K01",
+  "texto": "Ahora escúchame: cuando no se pueda hablar, se contesta con el botón. Un clic es sí. Dos, no. Tres, que repita. Pruébalo: ¿me oyes? Bien. Cambio.",
+  "tipo": "frase"
+ },
+ {
+  "clave": "K02",
+  "texto": "Mira tu foto de cerca. ¿Tiene los ojos abiertos? Un clic sí, dos no. Cambio.",
+  "tipo": "frase"
+ },
+ {
+  "clave": "K03",
+  "texto": "¿Cuántos dedos tiene en el marco? Un clic por dedo. Cambio.",
+  "tipo": "frase"
+ },
+ {
+  "clave": "K04",
+  "texto": "¿La mano está a la izquierda del marco? Un clic sí, dos no. Cambio.",
+  "tipo": "frase"
+ },
+ {
+  "clave": "K05",
+  "texto": "En las de Pilar, cuando hacía eso, luego iba a . Prepara sal ahí. Cambio.",
+  "tipo": "conHueco"
+ },
+ {
+  "clave": "K06",
+  "texto": "No cuadra con lo que me dices. Mírala otra vez. Cambio.",
+  "tipo": "frase"
+ },
+ {
+  "clave": "K07",
+  "texto": "Umbral, un clic o dos. No tengo toda la noche. Cambio.",
+  "tipo": "frase"
+ },
+ {
+  "clave": "T21",
+  "texto": "Me está llegando. Despacio… Espérate junto al fax. Cambio.",
+  "tipo": "frase"
+ },
+ {
+  "clave": "T22",
+  "texto": "Ahí no hay nada. Me has gastado una foto, Umbral. Quedan pocas. Cambio.",
+  "tipo": "frase"
+ },
+ {
+  "clave": "T23",
+  "texto": "Lo tienes en . Dormido. Mientras duerma no cruza. Pero no entres ahí sin mirar antes. Cambio.",
+  "tipo": "conHueco"
+ },
+ {
+  "clave": "T24",
+  "texto": "Necesitas sal. Pilar la tenía donde el agua. En tu casa, busca donde esté el agua. Cambio.",
+  "tipo": "frase"
+ },
+ {
+  "clave": "T25",
+  "texto": "La sal no se tira: se pone. Una raya en el suelo, de un lado del marco al otro. Pero todavía no. Si sellas en mal orden, se queda dentro. Espera a mi papel. Cambio.",
+  "tipo": "frase"
+ },
+ {
+  "clave": "T26",
+  "texto": "Umbral, ¿has oído eso? Eso no era yo. No le contestes. Nunca. Te mando algo. Cambio.",
+  "tipo": "frase"
+ },
+ {
+  "clave": "T27",
+  "texto": "Aquí estoy. En el nueve. Soy yo. Acércate la radio. ¿Oyes el reloj? Ese es el de la oficina. Vuelve al siete cuando quieras. Cambio.",
+  "tipo": "frase"
+ },
+ {
+  "clave": "T28",
+  "texto": "Cada vez que dispara, sabe dónde estás. Pilar lo aprendió tarde. Cambio.",
+  "tipo": "frase"
+ },
+ {
+  "clave": "T29",
+  "texto": "¡Apártate del fax! Está al lado tuyo. Cambio.",
+  "tipo": "frase"
+ },
+ {
+  "clave": "T50",
+  "texto": "Se te ha acabado el papel, me llega cortado. Pilar compraba los rollos de dos en dos. Busca la caja. Cambio.",
+  "tipo": "frase"
+ },
+ {
+  "clave": "T51",
+  "texto": "Me llega en blanco, Umbral. El papel brillante, hacia fuera. Cambio.",
+  "tipo": "frase"
+ },
+ {
+  "clave": "T52",
+  "texto": "Umbral… te pierdo… las pilas… de petaca… en un cajón…",
+  "tipo": "frase"
+ },
+ {
+  "clave": "T53",
+  "texto": "¿Me oyes ahora, Umbral? Lo de antes no era yo. Acércate la radio y escucha el reloj. Cambio.",
+  "tipo": "frase"
+ },
+ {
+  "clave": "T54",
+  "texto": "Cuidado con la sal. La misma sirve para revelar y para cerrar. Si la gastas toda en fotos, luego no tendrás con qué. Cambio.",
+  "tipo": "frase"
+ },
+ {
+  "clave": "T30",
+  "texto": "Umbral… aquí ha cambiado algo. La puerta del almacén está… ¡No! ¡NO! Pilar, no…",
+  "tipo": "frase"
+ },
+ {
+  "clave": "T31",
+  "texto": "Umbral… soy yo. Me he encerrado en la oficina. Entró por la ventana que no marqué. Lo que te habla en el siete no soy yo. Te mando el orden. Ve al fax. Cambio.",
+  "tipo": "frase"
+ },
+ {
+  "clave": "T32",
+  "texto": "Bien. Otra. Sigo aquí. Cambio.",
+  "tipo": "frase"
+ },
+ {
+  "clave": "T33",
+  "texto": "¡Ese no! Te has saltado uno. Quita la sal con la mano y vuelve atrás. Cambio.",
+  "tipo": "frase"
+ },
+ {
+  "clave": "T34",
+  "texto": "El último es el tuyo. Va a empujar. Ten sal de sobra en la mano. Cambio.",
+  "tipo": "frase"
+ },
+ {
+  "clave": "T35",
+  "texto": "La tengo. Está cerrado. Apágalo ya, Umbral. Apágalo. Gracias por…",
+  "tipo": "frase"
+ },
+ {
+  "clave": "A01",
+  "texto": "¿Has encontrado el aparato beige? Suele estar en el sitio más lejano. Cambio.",
+  "tipo": "frase"
+ },
+ {
+  "clave": "A02",
+  "texto": "Donde no se mira: debajo de las cosas. Agáchate. Cambio.",
+  "tipo": "frase"
+ },
+ {
+  "clave": "A03",
+  "texto": "La foto, boca abajo, por la ranura. Que la trague ella sola. Cambio.",
+  "tipo": "frase"
+ },
+ {
+  "clave": "A04",
+  "texto": "Lee el papel. El orden es el orden. Cambio.",
+  "tipo": "frase"
+ },
+ {
+  "clave": "A05",
+  "texto": "La manivela, Umbral. Aunque haga ruido. Cambio.",
+  "tipo": "frase"
+ },
+ {
+  "clave": "T40",
+  "texto": "¿Sigues ahí, Umbral? Cambio.",
+  "tipo": "frase"
+ },
+ {
+  "clave": "T41",
+  "texto": "No hables tan alto. Te oye por la casa, no solo por la radio. Cambio.",
+  "tipo": "frase"
+ },
+ {
+  "clave": "T42",
+  "texto": "Así, quieto. Que se olvide de ti. Cuenta hasta veinte. Cambio.",
+  "tipo": "frase"
+ },
+ {
+  "clave": "T43",
+  "texto": "Así no, Umbral. Primero al agua. Cambio.",
+  "tipo": "frase"
+ },
+ {
+  "clave": "F00",
+  "texto": "Umbral. Ya está. ¿Me recibes?",
+  "tipo": "frase"
+ },
+ {
+  "clave": "F01",
+  "texto": "Umbral. Ya pasó. Ya se ha ido. ¿Me recibes? Cambio.",
+  "tipo": "frase"
+ },
+ {
+  "clave": "F02",
+  "texto": "Necesito que te asomes a la ventana de . Dime si lo ves. Cambio.",
+  "tipo": "conHueco"
+ },
+ {
+  "clave": "F03",
+  "texto": "¿En qué habitación estás? Dímelo y voy. Cambio.",
+  "tipo": "frase"
+ },
+ {
+  "clave": "F04",
+  "texto": "Pilar está aquí. Quiere hablar contigo. Cambio.",
+  "tipo": "frase"
+ },
+ {
+  "clave": "F05",
+  "texto": "¿Me recibes? Cambio. ¿Me recibes? Cambio.",
+  "tipo": "frase"
+ },
+ {
+  "clave": "F06",
+  "texto": "No apagues, Umbral. No me dejes solo. Cambio.",
+  "tipo": "frase"
+ },
+ {
+  "clave": "F07",
+  "texto": "Esa foto no se la mandes. Te miente. Cambio.",
+  "tipo": "frase"
+ },
+ {
+  "clave": "F08",
+  "texto": "Respira, Umbral. Respira hondo, que te oigo nervioso. Cambio.",
+  "tipo": "frase"
+ },
+ {
+  "clave": "F09",
+  "texto": "¿Estás en ? Un clic sí. Cambio.",
+  "tipo": "conHueco"
+ },
+ {
+  "clave": "F10",
+  "texto": "¿Estás solo? Un clic sí, dos no. Cambio.",
+  "tipo": "frase"
+ },
+ {
+  "clave": "F11",
+  "texto": "No hace falta que la reveles. Mándamela así. Cambio.",
+  "tipo": "frase"
+ },
+ {
+  "clave": "hab_dormitorio",
+  "texto": "el dormitorio",
+  "tipo": "hab"
+ },
+ {
+  "clave": "hab_bano",
+  "texto": "el baño",
+  "tipo": "hab"
+ },
+ {
+  "clave": "hab_cocina",
+  "texto": "la cocina",
+  "tipo": "hab"
+ },
+ {
+  "clave": "hab_salon",
+  "texto": "el salón",
+  "tipo": "hab"
+ },
+ {
+  "clave": "hab_pasillo",
+  "texto": "el pasillo",
+  "tipo": "hab"
+ },
+ {
+  "clave": "hab_otra",
+  "texto": "la otra habitación",
+  "tipo": "hab"
+ },
+ {
+  "clave": "T05h_2200",
+  "texto": "las diez en punto",
+  "tipo": "hora"
+ },
+ {
+  "clave": "T05h_2215",
+  "texto": "las diez y cuarto",
+  "tipo": "hora"
+ },
+ {
+  "clave": "T05h_2230",
+  "texto": "las diez y media",
+  "tipo": "hora"
+ },
+ {
+  "clave": "T05h_2245",
+  "texto": "las once menos cuarto",
+  "tipo": "hora"
+ },
+ {
+  "clave": "T05h_2300",
+  "texto": "las once en punto",
+  "tipo": "hora"
+ },
+ {
+  "clave": "T05h_2315",
+  "texto": "las once y cuarto",
+  "tipo": "hora"
+ },
+ {
+  "clave": "T05h_2330",
+  "texto": "las once y media",
+  "tipo": "hora"
+ },
+ {
+  "clave": "T05h_2345",
+  "texto": "las doce menos cuarto",
+  "tipo": "hora"
+ },
+ {
+  "clave": "T05h_0000",
+  "texto": "las doce en punto",
+  "tipo": "hora"
+ },
+ {
+  "clave": "T05h_0015",
+  "texto": "las doce y cuarto",
+  "tipo": "hora"
+ },
+ {
+  "clave": "T05h_0030",
+  "texto": "las doce y media",
+  "tipo": "hora"
+ },
+ {
+  "clave": "T05h_0045",
+  "texto": "la una menos cuarto",
+  "tipo": "hora"
+ },
+ {
+  "clave": "T05h_0100",
+  "texto": "la una en punto",
+  "tipo": "hora"
+ },
+ {
+  "clave": "T05h_0115",
+  "texto": "la una y cuarto",
+  "tipo": "hora"
+ },
+ {
+  "clave": "T05h_0130",
+  "texto": "la una y media",
+  "tipo": "hora"
+ },
+ {
+  "clave": "T05h_0145",
+  "texto": "las dos menos cuarto",
+  "tipo": "hora"
+ },
+ {
+  "clave": "T05h_0200",
+  "texto": "las dos en punto",
+  "tipo": "hora"
+ },
+ {
+  "clave": "T05h_0215",
+  "texto": "las dos y cuarto",
+  "tipo": "hora"
+ },
+ {
+  "clave": "T05h_0230",
+  "texto": "las dos y media",
+  "tipo": "hora"
+ },
+ {
+  "clave": "T05h_0245",
+  "texto": "las tres menos cuarto",
+  "tipo": "hora"
+ },
+ {
+  "clave": "T05h_0300",
+  "texto": "las tres en punto",
+  "tipo": "hora"
+ },
+ {
+  "clave": "T05h_0315",
+  "texto": "las tres y cuarto",
+  "tipo": "hora"
+ },
+ {
+  "clave": "T05h_0330",
+  "texto": "las tres y media",
+  "tipo": "hora"
+ },
+ {
+  "clave": "T05h_0345",
+  "texto": "las cuatro menos cuarto",
+  "tipo": "hora"
+ },
+ {
+  "clave": "T05h_0400",
+  "texto": "las cuatro en punto",
+  "tipo": "hora"
+ },
+ {
+  "clave": "T05h_0415",
+  "texto": "las cuatro y cuarto",
+  "tipo": "hora"
+ },
+ {
+  "clave": "T05h_0430",
+  "texto": "las cuatro y media",
+  "tipo": "hora"
+ },
+ {
+  "clave": "T05h_0445",
+  "texto": "las cinco menos cuarto",
+  "tipo": "hora"
+ },
+ {
+  "clave": "T05h_0500",
+  "texto": "las cinco en punto",
+  "tipo": "hora"
+ },
+ {
+  "clave": "T05h_0515",
+  "texto": "las cinco y cuarto",
+  "tipo": "hora"
+ },
+ {
+  "clave": "T05h_0530",
+  "texto": "las cinco y media",
+  "tipo": "hora"
+ },
+ {
+  "clave": "T05h_0545",
+  "texto": "las seis menos cuarto",
+  "tipo": "hora"
+ },
+ {
+  "clave": "T05h_0600",
+  "texto": "las seis en punto",
+  "tipo": "hora"
+ },
+ {
+  "clave": "T05h_0615",
+  "texto": "las seis y cuarto",
+  "tipo": "hora"
+ },
+ {
+  "clave": "T05h_0630",
+  "texto": "las seis y media",
+  "tipo": "hora"
+ },
+ {
+  "clave": "T05h_0645",
+  "texto": "las siete menos cuarto",
+  "tipo": "hora"
+ },
+ {
+  "clave": "C01",
+  "texto": "A ver, compañeros, que voy cargado hasta arriba, y en me han dejado una caja de carretes. Qué cosas, ¿eh? Cambio y corto.",
+  "tipo": "conHueco"
+ },
+ {
+  "clave": "C02",
+  "texto": "Central a todas las unidades: aviso en la calle de la Harinera, vecino oye ruidos en ventana de cocina. Unidad más cercana.",
+  "tipo": "frase"
+ },
+ {
+  "clave": "C04",
+  "texto": "…y ya le dije al de la harinera de Peñarroya, el del teléfono que empieza por cincuenta y seis, que esta semana no paso. Cambio y corto.",
+  "tipo": "frase"
+ }
 ]

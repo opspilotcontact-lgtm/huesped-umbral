@@ -1,7 +1,7 @@
 // Página para grabar la voz de Tomás de un tirón (un audio de WhatsApp): el guion en orden de lectura, con las
 // acotaciones, y docs/orden-grabacion.json con la clave de cada frase en ese orden (para cortar el audio después).
 // Uso: node herramientas/guion_grabar.mjs  → docs/guion-para-grabar.html + docs/orden-grabacion.json
-import { GUION, HABITACIONES, HORAS } from '../js/f4/guion.js';
+import { GUION, HABITACIONES, HORAS, dicho } from '../js/f4/guion.js';
 import { writeFileSync } from 'node:fs';
 
 const B = c => GUION.find(l => l.codigo === c);
@@ -112,5 +112,12 @@ marcar();
 }</script></body></html>`;
 
 writeFileSync(new URL('../docs/guion-para-grabar.html', import.meta.url), html);
-writeFileSync(new URL('../docs/orden-grabacion.json', import.meta.url), JSON.stringify(orden, null, 1));
+// con el texto esperado y el tipo de cada trozo, para alinear la transcripción (herramientas/procesar_voz.py)
+const tx = k => {
+  if (k.startsWith('hab_')) return { texto: HABITACIONES.find(h => 'hab_' + h[0] === k)[1], tipo: 'hab' };
+  if (k.startsWith('T05h_')) return { texto: HORAS.find(h => 'T05h_' + h[0] === k)[1], tipo: 'hora' };
+  const l = B(k);
+  return { texto: dicho(l.texto.replace('[HABITACIÓN]', '')), tipo: l.var === 'hab' ? 'conHueco' : 'frase' };
+};
+writeFileSync(new URL('../docs/orden-grabacion.json', import.meta.url), JSON.stringify(orden.map(k => ({ clave: k, ...tx(k) })), null, 1));
 console.log(`${n} frases → docs/guion-para-grabar.html y docs/orden-grabacion.json`);
