@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hub del monstruo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: expediente nocturno, frío y preciso, sin efectismo
+   IDEA: la carpeta de un caso paranormal: ficha de la entidad, pruebas, informe, decisiones
+   PICTURE: la criatura en 3D, en penumbra, asomando por un marco real
+   COLOUR and TYPE: negro hollín, hueso, rojo encía; IM Fell English + Inter
+   LAYOUT: visor arriba a todo ancho con su panel, luego el expediente en una columna */
+:root{color-scheme:light dark;--bg:light-dark(#ebe7de,#0c0c0d);--ink:light-dark(#16140f,#e9e4d8);--mut:light-dark(#5b564c,#9b9589);--line:light-dark(#cfc8ba,#29272a);--card:light-dark(#f6f3ec,#151416);--acc:light-dark(#a8232a,#e0484e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"IM Fell English",Georgia,serif;font-weight:400;line-height:1.05;text-wrap:balance;margin:0}
+h1{font-size:clamp(32px,5vw,48px)}h2{font-size:clamp(28px,3.6vw,38px);margin-bottom:14px}h3{font-size:22px;margin:26px 0 8px}
+p{margin:0 0 12px}.mut{color:var(--mut)}small,.sm{font-size:13px}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}.wrap{max-width:1240px;margin:0 auto}.col{max-width:760px}
+html{scroll-padding-top:72px}pre,.scroll{overflow-x:auto}
+header.band{padding-bottom:18px;display:flex;flex-wrap:wrap;gap:8px 24px;align-items:end;justify-content:space-between;max-width:1240px;margin:0 auto}
+nav.scroll{display:flex;gap:6px;padding:10px max(5vw,16px);border-block:1px solid var(--line);background:var(--bg);white-space:nowrap}
+nav a{flex:none;color:var(--ink);text-decoration:none;padding:10px 14px;border-radius:999px;font-size:14px}
+nav a:hover,nav a:focus-visible{background:var(--card);outline:2px solid var(--acc)}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;z-index:5}}
+/* visor */
+.lab{display:grid;grid-template-columns:minmax(0,1fr) 330px;background:#060708;color:#e9e4d8}
+#stage{position:relative;height:min(78vh,760px);min-height:420px;touch-action:none}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab}
+.vig{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 45%,transparent 55%,rgba(0,0,0,.55))}
+.busy{position:absolute;inset:0;display:none;place-items:center;background:rgba(6,7,8,.55);font-family:"IM Fell English",Georgia,serif;font-size:24px;color:#e9e4d8}.busy.on{display:grid}
+.hud{position:absolute;left:14px;bottom:12px;right:14px;display:flex;justify-content:space-between;gap:10px;font-size:13px;color:#9b9589;pointer-events:none}
+.panel{padding:18px;border-left:1px solid #222;max-height:min(78vh,760px);overflow:auto}
+.panel h3{margin:18px 0 8px;font-size:20px}.panel h3:first-child{margin-top:0}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+button,select{font:inherit;font-size:14px;min-height:44px;border-radius:10px;cursor:pointer}
+.seg button,.btn{background:#16161a;color:#e9e4d8;border:1px solid #2c2b30;padding:8px 12px}
+.seg button[aria-pressed=true]{background:#e9e4d8;color:#0c0c0d;border-color:#e9e4d8}
+.btn.pri{background:#e0484e;border-color:#e0484e;color:#fff}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid #e0484e;outline-offset:2px}
+select{width:100%;background:#16161a;color:#e9e4d8;border:1px solid #2c2b30;padding:8px 10px;font-size:16px}
+.sl{display:grid;grid-template-columns:1fr auto;gap:2px 10px;margin:8px 0 12px;font-size:14px}
+.sl output{font-variant-numeric:tabular-nums;color:#9b9589;white-space:nowrap}
+.sl input{grid-column:1/-1;width:100%;accent-color:#e0484e;height:28px}
+.chk{display:flex;align-items:center;gap:10px;min-height:44px;font-size:14px}.chk input{width:20px;height:20px;accent-color:#e0484e}
+.vnote{font-size:14px;color:#b7b1a5;margin:8px 0 0}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+@media(max-width:860px){.lab{grid-template-columns:1fr}#stage{height:62vh;min-height:360px}.panel{border-left:0;border-top:1px solid #222;max-height:none}}
+/* expediente */
+.st{display:inline-block;font-size:12px;font-weight:600;padding:2px 9px;border-radius:999px;vertical-align:middle;white-space:nowrap;margin-inline-start:6px;font-family:Inter,sans-serif}
+.st.ok{background:var(--acc);color:#fff}.st.pr{border:1px solid var(--mut);color:var(--mut)}.st.ab{border:1px dashed var(--acc);color:var(--acc)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
+.card .im{aspect-ratio:4/5;background:#060708;display:grid;place-items:center;overflow:hidden;position:relative}
+.card .im img{position:absolute;inset:8px;width:calc(100% - 16px);height:calc(100% - 16px);object-fit:contain}
+.card .tx{padding:12px 14px 14px;font-size:14px}.card .tx b{display:block;font-size:15px;margin-bottom:4px}
+.card .tx .btn{margin-top:10px;background:var(--ink);color:var(--bg);border:0}
+ul.f{padding-left:20px;margin:0 0 12px}ul.f li{margin-bottom:8px}
+table{border-collapse:collapse;width:100%;font-size:15px;margin:6px 0 16px}
+th,td{text-align:left;vertical-align:top;padding:10px 12px 10px 0;border-bottom:1px solid var(--line)}th{font-weight:600}
+td:first-child{white-space:nowrap}
+.log li{margin-bottom:10px}.log b{font-variant-numeric:tabular-nums}
+#ov{position:fixed;inset:0;background:rgba(0,0,0,.85);display:none;place-items:center;z-index:20;padding:16px}
+#ov.on{display:grid}#ov figure{margin:0;max-width:960px;color:#e9e4d8;text-align:center}#ov img{max-width:100%;max-height:72vh;border-radius:8px}
+#ov textarea{width:min(90vw,640px);height:220px;font:13px/1.4 ui-monospace,monospace;background:#111;color:#e9e4d8;border:1px solid #333;border-radius:8px;padding:10px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start;white-space:normal}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head><body>
+
+<header class="band">
+  <div><h1>El Huésped del Umbral <span class="st pr">título provisional</span></h1>
+  <p class="mut" style="margin:8px 0 0">Hub de diseño del juego de terror en realidad mixta: el monstruo, los assets, la historia y las mecánicas.</p></div>
+  <p class="sm mut" style="margin:0">Versión del hub <b id="hubv">v3</b> · 29 nov 2026</p>
+</header>
+<nav class="scroll" aria-label="Secciones"><a href="#visor">Visor 3D</a><a href="#ficha">Ficha del monstruo</a><a href="#assets">Assets</a><a href="#historia">Historia</a><a href="#mecanicas">Mecánicas</a><a href="#tecnico">Notas técnicas</a><a href="#pendiente">Pendiente</a><a href="#cambios">Cambios</a></nav>
+
+<section id="visor" class="lab" aria-label="Visor 3D del monstruo">
+  <div id="stage"><canvas id="cv" aria-label="Modelo 3D del monstruo. Arrastra para girar, pellizca o usa la rueda para acercar."></canvas>
+    <div class="vig" aria-hidden="true"></div><div class="busy" id="busy" role="status"><span id="busyt">Esculpiendo…</span></div>
+    <div class="hud"><span id="hudl">Arrastra para girar · pellizca para acercar</span><span id="hudr"></span></div></div>
+  <div class="panel">
+    <h3>Versión del modelo</h3>
+    <select id="ver" aria-label="Versión del modelo"></select>
+    <p class="vnote" id="vnote"></p>
+    <h3>Pose y escena</h3><div class="seg" id="poses"></div>
+    <h3>Cámara</h3><div class="seg" id="camb"><button data-f="cuerpo">Cuerpo</button><button data-f="cara">Cara</button><button data-f="mano">Mano</button><button data-f="pie">Pie</button></div>
+    <h3>Luz</h3><div class="seg" id="luces"></div>
+    <h3>Calidad de malla</h3><div class="seg" id="cal"></div>
+    <label class="chk"><input type="checkbox" id="mirar" checked> Los ojos siguen a la cámara</label>
+    <h3>Proporciones y piel</h3><p class="vnote" style="margin-top:0">Los cambios de forma vuelven a esculpir la malla (tarda un momento).</p><div id="sliders"></div>
+    <div class="row"><button class="btn pri" id="copiar">Copiar parámetros</button><button class="btn" id="foto">Hacer captura</button><button class="btn" id="reset">Restablecer</button></div>
+    <p class="vnote">Toca lo que quieras, copia los parámetros y pégamelos en el chat: así fijo la siguiente versión.</p>
+  </div>
+</section>
+
+<main>
+<section id="ficha" class="band wrap"><div class="col">
+  <h2>Ficha del monstruo</h2>
+  <table class="stack"><thead><tr><th>Rasgo</th><th>Definición</th><th>Estado</th></tr></thead><tbody>
+    <tr><td>Nombre</td><td>Sin nombre. Gemini propuso «El Silueta de Umbral» o «El Largo».</td><td><span class="st ab">abierto</span></td></tr>
+    <tr><td>Diseño base</td><td>Vuestro dibujo: cuerpo negro mate y sin pelo, sonrisa enorme de dientes apretados, ojos blancos redondos con pupila mínima, brazos que pasan de las rodillas y garras largas.</td><td><span class="st ok">decidido</span></td></tr>
+    <tr><td>Anatomía</td><td>Esquelético: costillas y vértebras marcadas, clavículas, rodillas y codos huesudos, dedos largos con nudillos, ojos saltones hundidos en cuencas y boca tallada de oreja a oreja.</td><td><span class="st pr">propuesta</span></td></tr>
+    <tr><td>Musculatura</td><td>Delgado y fibroso por defecto. Cada zona (hombros, pecho, brazos, abdomen, espalda, piernas) se puede inflar o vaciar, y los músculos se tensan y se hinchan con el movimiento.</td><td><span class="st pr">propuesta</span></td></tr>
+    <tr><td>Altura</td><td>Unos 2,4 m, para que tenga que encorvarse en una puerta normal (≈2,03 m).</td><td><span class="st pr">propuesta</span></td></tr>
+    <tr><td>Por qué negro</td><td>En realidad mixta un cuerpo que «se traga la luz» disimula que es un modelo 3D sobre la imagen real de la casa.</td><td><span class="st pr">propuesta</span></td></tr>
+    <tr><td>Forma de asomarse</td><td>Primero aparecen los dedos rodeando el marco y después la cara. Si lo miras fijo, se retira despacio en vez de desaparecer.</td><td><span class="st pr">propuesta</span></td></tr>
+    <tr><td>Rastro</td><td>Cerca de ventanas y rendijas deja condensación, huellas de dedos largos o una ligera distorsión del aire.</td><td><span class="st pr">propuesta</span></td></tr>
+    <tr><td>Variante pálida</td><td>Última petición a Gemini: piel pálida y arrugada, pelo y uñas muy largas. Choca con el diseño negro: hay que elegir o combinar (por ejemplo, piel arrugada que solo se ve de cerca).</td><td><span class="st ab">abierto</span></td></tr>
+  </tbody></table>
+</div></section>
+
+<section id="assets" class="band wrap" style="border-top:1px solid var(--line)">
+  <h2>Assets</h2>
+  <p class="mut col">Todo lo que vayamos generando del personaje. Lo marcado como «oficial» es la referencia que manda.</p>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="sil" viewBox="0 0 100 200"><path d="M50 8c11 0 18 9 18 21s-6 20-11 23l1 7c9 3 13 8 14 17l4 44 6 34-4 2-8-30-4-30-2 24 4 64h-7l-8-58h-6l-8 58h-7l4-64-2-24-4 30-8 30-4-2 6-34 4-44c1-9 5-14 14-17l1-7c-5-3-11-11-11-23S39 8 50 8z" fill="#1a1a1d"/><circle cx="43" cy="26" r="3" fill="#ddd"/><circle cx="57" cy="26" r="3" fill="#ddd"/></symbol></svg>
+  <div class="grid" id="gal"></div>
+</section>
+
+<section id="historia" class="band wrap" style="border-top:1px solid var(--line)"><div class="col">
+  <h2>Historia</h2>
+  <h3>Premisa <span class="st ok">decidido</span></h3>
+  <p>Terror en realidad mixta. Un monstruo se asoma por puertas y ventanas, hay que hacer tareas y puzles para echarlo, y aparecen objetos por la casa (encima de una mesa, en el baño…). Cada partida pasa dentro de la casa real del jugador.</p>
+  <h3>Tono: intrusión silenciosa <span class="st pr">propuesta</span></h3>
+  <ul class="f"><li>Tensión antes que sustos. No rompe paredes: se asoma, observa, mide distancias y espera a que mires a otro lado.</li>
+  <li>La casa real se ve tal cual; lo virtual está un poco fuera de lugar: sombras demasiado densas, reflejos que no cuadran, objetos viejos o húmedos.</li>
+  <li>Sonido íntimo y seco: dedos rozando un marco, goteo sin grifo abierto, una respiración al otro lado de la puerta.</li></ul>
+  <h3>Historia base <span class="st pr">propuesta</span></h3>
+  <p>Hace décadas, alguien intentó «sellar» una casa con objetos cotidianos repartidos por las habitaciones. El ritual quedó a medias y dejó una huella que salta de hogar en hogar cada vez que alguien encuentra el primer objeto.</p>
+  <ul class="f"><li><b>Detonante:</b> aparece un objeto raro en un sitio normal (una grabadora antigua, llaves oxidadas, un espejo de mano). Al tocarlo, la casa queda marcada esa noche.</li>
+  <li><b>La entidad:</b> solo puede manifestarse en los límites de la casa: ventanas, rendijas, pasillos oscuros y el espejo del baño. Para cruzar del todo necesita tu atención o un punto sin sellar.</li>
+  <li><b>Objetivo:</b> los objetos son restos de otros habitantes que lo expulsaron. Con los puzles reconstruyes su método. Expulsarlo no es destruirlo: es romper el vínculo con la casa.</li></ul>
+  <table class="stack"><thead><tr><th>Noche</th><th>Qué descubre el jugador</th><th>Cómo cambia la amenaza</th></tr></thead><tbody>
+    <tr><td>1 · La señal</td><td>Encuentra el primer objeto y entiende que la entidad reacciona a la luz y a la mirada.</td><td>Solo observa desde ventanas. Puzles de reconocimiento.</td></tr>
+    <tr><td>2 · El rastro</td><td>Notas, grabaciones y marcas por la casa revelan que otros vivieron lo mismo.</td><td>Se asoma por puertas interiores y obliga a vigilar dos estancias a la vez.</td></tr>
+    <tr><td>3 · El cierre</td><td>Descubre el ritual práctico, con objetos cotidianos, para romper el vínculo.</td><td>Sabotea los puzles: apaga luces y cambia rápido de punto de entrada.</td></tr>
+  </tbody></table>
+  <h3>Enfoque de juego <span class="st ab">abierto</span></h3>
+  <p>Misterio paranormal (investigar pistas y grabaciones, al estilo Phasmophobia o P.T.) o supervivencia física (vigilar ventanas y resolver bajo presión, al estilo Alien: Isolation).</p>
+</div></section>
+
+<section id="mecanicas" class="band wrap" style="border-top:1px solid var(--line)"><div class="col">
+  <h2>Mecánicas</h2>
+  <h3>Realidad mixta <span class="st pr">propuesta</span></h3>
+  <ul class="f"><li><b>Zonas que se contaminan:</b> el baño condensa vapor, la mesa se vuelve un altar de pistas, un pasillo deforma luz y sonido. Él «coloniza» habitaciones según avanza la noche.</li>
+  <li><b>Objetos con rastro:</b> una llave fría que gotea, un espejo que muestra otra cosa, una radio que sintoniza según la habitación.</li>
+  <li><b>Luz y audio espacial:</b> parpadeos cuando está cerca de una ventana y pasos o respiración desde el ángulo exacto de la puerta.</li>
+  <li><b>Puntos ciegos:</b> puzles que obligan a agacharse o mirar una esquina sabiendo que tienes una puerta detrás.</li></ul>
+  <h3>Puzles <span class="st pr">propuesta</span></h3>
+  <ul class="f"><li><b>Observación:</b> comparar la habitación real con la capa virtual (un número en la pared, objetos en otro orden, un reflejo que no coincide).</li>
+  <li><b>Tiempo y presión:</b> resolver una combinación en el baño mientras empuja una ventana cercana.</li>
+  <li><b>Defensa o sigilo:</b> sellar un acceso con un objeto o quedarse quieto y apagar la luz para cruzar sin llamar su atención.</li></ul>
+  <h3>Reglas de la IA <span class="st pr">propuesta</span></h3>
+  <ol class="f"><li><b>Anclado a la arquitectura:</b> solo aparece en marcos de puertas, ventanas, espejos y esquinas oscuras marcados al escanear la casa.</li>
+  <li><b>Atención y ruido:</b> mirarlo un momento lo frena al principio; mirarlo demasiado en fase agresiva lo acelera. Correr, tirar cosas o fallar puzles hace ruido y lo atrae.</li>
+  <li><b>Rotación:</b> si vigilas siempre la misma puerta, cambia en silencio a una ventana a tu espalda o provoca un ruido en otra habitación.</li>
+  <li><b>Contramedidas:</b> si se asoma, luz o retroceder a zona iluminada; si empuja, sellar (sal, amuleto, llave, pestillo) antes de que se llene el medidor; si está en el espejo, no mirarlo y resolver mirando abajo o apagar la luz del baño.</li></ol>
+  <table class="stack"><thead><tr><th>Estado</th><th>Duración</th><th>Qué hace</th><th>Qué hace el jugador</th></tr></thead><tbody>
+    <tr><td>Acecho</td><td>30–45 s</td><td>Se asoma por ventanas lejanas y da pistas sonoras suaves.</td><td>Explorar y recoger objetos.</td></tr>
+    <tr><td>Presión</td><td>20–30 s</td><td>Se acerca a puertas interiores, apaga luces y bloquea rutas.</td><td>Moverse con cuidado y avanzar en los puzles.</td></tr>
+    <tr><td>Asedio</td><td>10–15 s</td><td>Intenta forzar un punto de entrada con sonido intenso.</td><td>Aplicar la contramedida o esconderse.</td></tr>
+    <tr><td>Retirada</td><td>15–20 s</td><td>Retrocede y deja un objeto o pista nueva.</td><td>Reorganizarse.</td></tr>
+  </tbody></table>
+  <h3>Estructura de una sesión <span class="st pr">propuesta</span></h3>
+  <p>Reconocimiento (primeras señales y objetos en sitios conocidos) → Escalada (más puntos de acecho, puzles entre habitaciones) → Expulsión (puzle final que lo hace retroceder hasta la próxima sesión).</p>
+</div></section>
+
+<section id="tecnico" class="band wrap" style="border-top:1px solid var(--line)"><div class="col">
+  <h2>Notas técnicas para Quest 3S y WebXR</h2>
+  <ul class="f"><li><b>Moverse por la casa:</b> la realidad mixta se corta al salir del límite de las Quest (ya pasó en ASEDIO). La v1 debería jugarse en una habitación con sus puertas y ventanas.</li>
+  <li><b>Oscuridad:</b> con poca luz la imagen de las cámaras empeora mucho. Mejor oscurecer dentro del juego que pedir apagar las luces; además se tropieza menos.</li>
+  <li><b>Puertas y ventanas:</b> se pueden etiquetar en la configuración de espacio de las Quest. Hay que comprobar si el navegador las pasa al juego; si no, el jugador las marca a mano al empezar.</li>
+  <li><b>Espejo del baño:</b> no se detecta solo; hay que marcarlo a mano.</li>
+  <li><b>Ritmo:</b> el ciclo de la IA dura unos 90 s, demasiado frecuente. Conviene alargar el acecho para que asomarse siga impresionando.</li></ul>
+</div></section>
+
+<section id="pendiente" class="band wrap" style="border-top:1px solid var(--line)"><div class="col">
+  <h2>Pendiente de decidir</h2>
+  <ul class="f"><li>Nombre del monstruo y título del juego.</li><li>Negro (dibujo) frente a pálido y arrugado, o una mezcla.</li><li>Misterio o supervivencia como enfoque principal.</li><li>Una habitación o toda la casa para la primera versión.</li><li>Primer objeto detonante (grabadora, llaves o espejo).</li></ul>
+</div></section>
+
+<section id="cambios" class="band wrap" style="border-top:1px solid var(--line)"><div class="col">
+  <h2>Registro de cambios</h2><ul class="f log" id="log"></ul>
+</div></section>
+</main>
+
+<div id="ov" role="dialog" aria-modal="true" aria-label="Vista ampliada"><figure><div id="ovc"></div><figcaption class="sm" id="ovt" style="margin:10px 0"></figcaption><button class="btn" id="ovx">Cerrar</button></figure></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const tick=()=>new Promise(r=>setTimeout(r,30));
+
+const DEF={altura:2.4,brazos:1,piernas:1,grosor:1,dedos:1,unas:.11,sonrisa:1,dientes:16,ojos:1,joroba:.15,brillo:.3,tono:0,arrugas:0,poros:.6,humedad:.15,masa:1,m_hombros:.3,m_pecho:.25,m_brazos:.3,m_antebrazos:.3,m_abdomen:.25,m_espalda:.3,m_muslos:.3,m_gemelos:.35,tension:0};
+const RESCULPT=new Set(['brazos','piernas','grosor','dedos','unas','sonrisa','dientes','ojos','masa','m_hombros','m_pecho','m_brazos','m_antebrazos','m_abdomen','m_espalda','m_muslos','m_gemelos']);
+const VERSIONS=[
+ {id:'v3',titulo:'v3 · Piel humana y músculos',nota:'Piel humana lisa con poros, microarrugas y brillo irregular. Músculos anatómicos ajustables por zona y deformación en vivo: tensión muscular y bíceps que se hinchan al doblar el codo.',params:{...DEF}},
+ {id:'v2',titulo:'v2 · Escultura orgánica',nota:'Cuerpo esculpido como un único volumen: costillas, vértebras, clavículas, rodillas, nudillos, cuencas de los ojos y boca tallada con dientes individuales. Malla con esqueleto real y piel con arrugas y poros.',params:{...DEF,masa:0,arrugas:.35,poros:.4}}
+];
+const LOG=[
+ ['29 nov 2026','v3','Piel humana lisa (poros, microarrugas, brillo variable, tono de negro a pálido). Sistema muscular por zonas, abdominales marcados, tensión muscular en vivo y bíceps que se deforman al doblar el brazo. Nueva pose de flexión.'],
+ ['29 nov 2026','v2','Motor nuevo: escultura por campos de distancia convertida en malla de decenas de miles de triángulos, con esqueleto, dientes sueltos, garras curvas, piel arrugada y reflejos húmedos. Selector de calidad y primer plano de la cara.'],
+ ['29 nov 2026','v1','Hub creado: visor 3D con piezas simples y cuatro poses, ficha del monstruo, assets, historia y mecánicas recogidas de la conversación con Gemini.']
+];
+const ASSETS=[
+ {t:'Dibujo original',d:'Vuestro diseño del personaje. Referencia que manda.',st:'ok',img:'assets/referencia.png'},
+ {t:'Modelo 3D v3',d:'Piel humana y músculos deformables, en el visor.',st:'pr',visor:true},
+ {t:'Modelo 3D v1',d:'Primer bloque con piezas simples. Sustituido por la v2.',st:'pr',img:'assets/v1.png'},
+ {t:'Gemini · silueta en la puerta',d:'Sombra sin boca, dos puntos pálidos, en el marco de un salón. Pásamela por el chat para añadirla.',st:'ab'},
+ {t:'Gemini · versión más agresiva',d:'Híbrido con costillas, más cerca de la cámara. Pendiente de pasar.',st:'ab'},
+ {t:'Gemini · versión pálida',d:'Piel pálida y arrugada, pelo y uñas muy largas. Pendiente de pasar.',st:'ab'}
+];
+const SL=[['altura','Altura',1.8,3.2,.05,v=>v.toFixed(2)+' m'],['brazos','Largo de brazos',.8,1.5,.01,v=>'×'+v.toFixed(2)],['piernas','Largo de piernas',.8,1.3,.01,v=>'×'+v.toFixed(2)],['grosor','Grosor',.7,1.35,.01,v=>'×'+v.toFixed(2)],['dedos','Largo de dedos',.7,1.7,.01,v=>'×'+v.toFixed(2)],['unas','Largo de garras',.03,.3,.01,v=>Math.round(v*100)+' cm'],['sonrisa','Ancho de sonrisa',.6,1.3,.01,v=>'×'+v.toFixed(2)],['dientes','Dientes por fila',8,26,1,v=>String(v)],['ojos','Tamaño de ojos',.6,1.6,.01,v=>'×'+v.toFixed(2)],['joroba','Joroba',0,.6,.01,v=>v.toFixed(2)],['brillo','Brillo de ojos',0,1,.01,v=>Math.round(v*100)+' %'],['_','Piel'],['tono','Tono de piel (negro → pálido)',0,1,.01,v=>Math.round(v*100)+' %'],['poros','Poros',0,1,.01,v=>Math.round(v*100)+' %'],['arrugas','Arrugas de edad',0,1,.01,v=>Math.round(v*100)+' %'],['humedad','Piel húmeda',0,1,.01,v=>Math.round(v*100)+' %'],['_','Músculos'],['tension','Tensión muscular (en vivo)',0,1,.01,v=>Math.round(v*100)+' %'],['masa','Masa muscular global',0,1.6,.01,v=>'×'+v.toFixed(2)],['m_hombros','Hombros',0,1.5,.01,v=>Math.round(v*100)+' %'],['m_pecho','Pecho',0,1.5,.01,v=>Math.round(v*100)+' %'],['m_brazos','Bíceps y tríceps',0,1.5,.01,v=>Math.round(v*100)+' %'],['m_antebrazos','Antebrazos',0,1.5,.01,v=>Math.round(v*100)+' %'],['m_abdomen','Abdomen',0,1.5,.01,v=>Math.round(v*100)+' %'],['m_espalda','Espalda y trapecio',0,1.5,.01,v=>Math.round(v*100)+' %'],['m_muslos','Muslos y glúteos',0,1.5,.01,v=>Math.round(v*100)+' %'],['m_gemelos','Gemelos',0,1.5,.01,v=>Math.round(v*100)+' %']];
+const SLV=SL.filter(e=>e[0]!=='_');
+const POSES={
+ pie:{label:'De pie',scene:'libre',cam:[.35,1.42,6.4,0,1.2],pos:[0,0],ry:0,rz:0,sp:.06,ch:.04,nk:.08,hd:[-.08,0,.08],L:{sx:-.06,sz:.13,el:-.16,cu:.35},R:{sx:-.04,sz:.15,el:-.22,cu:.42},leg:{hx:-.02,hz:.045,kn:.05}},
+ acecho:{label:'Acecho',scene:'libre',cam:[.7,1.35,5.4,0,.85],pos:[0,0],ry:0,rz:0,sp:.8,ch:.3,nk:-.5,hd:[-.45,0,.3],L:{sx:-1.15,sz:.32,el:-.2,cu:.7},R:{sx:-1.3,sz:.28,el:-.35,cu:.8},leg:{hx:-1.05,hz:.22,kn:1.85}},
+ puerta:{label:'Asomado en la puerta',scene:'puerta',cam:[-.1,1.45,5.4,.2,1.4],pos:[1.08,-.4],ry:-.2,rz:.48,sp:.22,ch:.12,nk:.15,hd:[.05,-.35,.45],L:{sx:.05,sz:.05,el:-.1,cu:.3},R:{sx:-2.2,sz:.15,el:-1.1,cu:1.1},leg:{hx:0,hz:.06,kn:.04}},
+ fuerza:{label:'Flexión (ver músculo)',scene:'libre',cam:[0,1.45,4.6,0,1.45],pos:[0,0],ry:0,rz:0,sp:-.02,ch:-.04,nk:-.05,hd:[-.15,0,.05],L:{sx:-1.57,sy:0,sz:1.35,el:-1.95,cu:1.4},R:{sx:-1.57,sy:0,sz:1.35,el:-1.95,cu:1.4},leg:{hx:-.02,hz:.16,kn:.05}},
+ ventana:{label:'En la ventana',scene:'ventana',cam:[.12,1.5,5,0,1.4],pos:[0,-.55],ry:0,rz:0,sp:.5,ch:.25,nk:.1,hd:[-.3,0,-.35],L:{sx:-.95,sz:.42,el:-1.25,cu:.9},R:{sx:-1,sz:.38,el:-1.2,cu:.95},leg:{hx:0,hz:.05,kn:.05}}
+};
+const LUCES={noche:'Noche',linterna:'Linterna',estudio:'Estudio'};
+const CAL={media:{l:'Media',b:.0095,h:.0034},alta:{l:'Alta',b:.0068,h:.0025}};
+let P={...DEF},ver='v3',pose='pie',luz='noche',cal=matchMedia('(max-width:700px)').matches?'media':'alta';
+
+/* ---- UI estática ---- */
+$('#ver').innerHTML=VERSIONS.map(v=>`<option value="${esc(v.id)}">${esc(v.titulo)}</option>`).join('');
+$('#poses').innerHTML=Object.entries(POSES).map(([k,v])=>`<button data-p="${k}" aria-pressed="${k===pose}">${esc(v.label)}</button>`).join('');
+$('#luces').innerHTML=Object.entries(LUCES).map(([k,v])=>`<button data-l="${k}" aria-pressed="${k===luz}">${esc(v)}</button>`).join('');
+$('#cal').innerHTML=Object.entries(CAL).map(([k,v])=>`<button data-c="${k}" aria-pressed="${k===cal}">${esc(v.l)}</button>`).join('');
+$('#sliders').innerHTML=SL.map(([k,l,a,b,s])=>k==='_'?`<h3>${esc(l)}</h3>`:`<label class="sl"><span>${esc(l)}</span><output id="o_${k}"></output><input type="range" id="s_${k}" min="${a}" max="${b}" step="${s}"></label>`).join('');
+$('#log').innerHTML=LOG.map(([f,v,t])=>`<li><b>${esc(f)} · ${esc(v)}</b> — ${esc(t)}</li>`).join('');
+const caps=[];
+function gal(){const lab={ok:'oficial',pr:'borrador',ab:'pendiente'};
+ $('#gal').innerHTML=[...ASSETS,...caps].map((a,i)=>`<article class="card"><div class="im">${a.img?`<img src="${esc(a.img)}" alt="${esc(a.t)}" loading="lazy">`:`<svg viewBox="0 0 100 200" width="45%" aria-hidden="true"><use href="#sil"/></svg>`}</div><div class="tx"><b>${esc(a.t)} <span class="st ${a.st}">${lab[a.st]}</span></b>${esc(a.d)}${a.visor?'<br><button class="btn" data-go="visor">Ir al visor</button>':''}${a.img?`<br><button class="btn" data-zoom="${i}">Ampliar</button>`:''}</div></article>`).join('')}
+gal();
+let tris=0,secs='';
+function syncUI(){for(const [k,,,,,f] of SLV){$('#s_'+k).value=P[k];$('#o_'+k).textContent=f(+P[k])}
+ const v=VERSIONS.find(x=>x.id===ver);$('#vnote').textContent=v?v.nota:'';
+ $('#hudr').textContent=(v?v.id:'')+(v&&JSON.stringify(P)!==JSON.stringify(v.params)?' · modificado':'')+(tris?' · '+tris.toLocaleString('es-ES')+' triángulos · '+secs+' s':'')}
+syncUI();
+
+if(!window.THREE){$('#hudl').textContent='No se pudo cargar el motor 3D. Recarga la página.'}
+else{
+const T=THREE,cv=$('#cv'),stage=$('#stage');
+const ren=new T.WebGLRenderer({canvas:cv,antialias:true,preserveDrawingBuffer:true});
+ren.setPixelRatio(Math.min(devicePixelRatio,2));ren.outputEncoding=T.sRGBEncoding;ren.toneMapping=T.ACESFilmicToneMapping;ren.toneMappingExposure=1.05;
+ren.shadowMap.enabled=true;ren.shadowMap.type=T.PCFSoftShadowMap;
+const scene=new T.Scene();scene.background=new T.Color(0x060708);scene.fog=new T.Fog(0x060708,7,18);
+const cam=new T.PerspectiveCamera(35,1,.02,60);scene.add(cam);
+const orb={th:.35,ph:1.42,d:6.4,tg:new T.Vector3(0,1.2,0)};
+function placeCam(){const{th,ph,d,tg}=orb;cam.position.set(tg.x+d*Math.sin(ph)*Math.sin(th),tg.y+d*Math.cos(ph),tg.z+d*Math.sin(ph)*Math.cos(th));cam.lookAt(tg)}
+const hemi=new T.HemisphereLight(0x8090a8,0x080808,.3);scene.add(hemi);
+const key=new T.DirectionalLight(0xdfe6ff,1);key.position.set(-3,2.6,3.5);key.castShadow=true;key.shadow.mapSize.set(2048,2048);key.shadow.bias=-.0004;key.shadow.normalBias=.01;
+Object.assign(key.shadow.camera,{left:-3,right:3,top:3.4,bottom:-1,near:.5,far:15});scene.add(key);
+const rim=new T.SpotLight(0x9fb8ff,2,25,.26,.7,0);rim.position.set(1.5,1.8,-4);rim.target.position.set(0,1.45,0);scene.add(rim,rim.target);
+const rim2=new T.SpotLight(0xffd9b0,.7,25,.3,.7,0);rim2.position.set(-3,1.8,-3);rim2.target.position.set(0,1.5,0);scene.add(rim2,rim2.target);
+const pool=new T.SpotLight(0x9aa6c0,.9,14,.6,.9,1);pool.position.set(.6,5,1.4);pool.target.position.set(0,0,.1);scene.add(pool,pool.target);
+const room=new T.PointLight(0xffc98a,0,9,2);room.position.set(.9,2.2,2.4);scene.add(room);
+const torch=new T.SpotLight(0xfff1d6,0,14,.36,.5,1.2);cam.add(torch);cam.add(torch.target);torch.target.position.set(0,0,-1);
+/* entorno para reflejos húmedos */
+{const pm=new T.PMREMGenerator(ren),es=new T.Scene();es.add(new T.Mesh(new T.BoxGeometry(12,12,12),new T.MeshBasicMaterial({color:0x040405,side:T.BackSide})));
+ const pan=(w,h,p,c,k)=>{const m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({color:new T.Color(c).multiplyScalar(k),side:T.DoubleSide}));m.position.set(...p);m.lookAt(0,0,0);es.add(m)};
+ pan(3,2,[-3,2,3],0xdfe6ff,1.2);pan(2,4,[3,1.2,-4],0x9fb8ff,1.6);pan(2,1,[2,1,4],0xffc98a,1);window.__env=pm.fromScene(es,.04).texture}
+
+/* ---- materiales ---- */
+const GLSL=`varying vec3 vRest;uniform float uWr;uniform float uPore;
+float h3(vec3 p){p=fract(p*0.3183099+0.1);p*=17.0;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
+float vn(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.0-2.0*f);
+ return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}
+uniform float uMicro;
+float skinH(vec3 p){
+ float fa=length(fwidth(p*560.0));float po=smoothstep(0.58,0.9,vn(p*560.0))+0.5*smoothstep(0.62,0.95,vn(p*310.0+3.7));po*=1.0-smoothstep(0.35,0.95,fa);
+ float fb=length(fwidth(p*240.0));float mw=vn(p*vec3(240.0,240.0,70.0))*0.5+vn(p*vec3(70.0,240.0,240.0)+1.3)*0.5;mw=1.0-abs(mw-0.5)*2.0;mw*=1.0-smoothstep(0.35,0.95,fb);
+ float w=vn(p*vec3(30.0,55.0,30.0));float r=1.0-abs(w-0.5)*2.0;r=r*r*r;
+ return -uPore*po+uMicro*mw+uWr*r+0.00035*vn(p*12.0);}
+vec3 bumpN(vec3 pos,vec3 n,float h){vec3 dpx=dFdx(pos),dpy=dFdy(pos);float dhx=dFdx(h),dhy=dFdy(h);
+ vec3 r1=cross(dpy,n),r2=cross(n,dpx);float det=dot(dpx,r1);vec3 g=sign(det)*(dhx*r1+dhy*r2);return normalize(abs(det)*n-g);}
+`;
+const SU={uWr:{value:0},uPore:{value:.00028},uMicro:{value:.00007}};
+const skinOpts={color:0x0b0a0a,roughness:.62,metalness:0,reflectivity:.25,clearcoat:.25,clearcoatRoughness:.25,envMapIntensity:.1,skinning:true};
+const skinMat=new T.MeshPhysicalMaterial({...skinOpts,morphTargets:true}),skinMatH=new T.MeshPhysicalMaterial(skinOpts);
+const SKIN_A=new T.Color(0x0b0a0a),SKIN_B=new T.Color(0xc9b7a4);
+const skinPatch=sh=>{Object.assign(sh.uniforms,SU);
+ sh.vertexShader='varying vec3 vRest;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vRest = position;');
+ sh.fragmentShader=GLSL+sh.fragmentShader.replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\n normal = bumpN(-vViewPosition, normal, skinH(vRest));').replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\n roughnessFactor = clamp(roughnessFactor*(0.78+0.44*vn(vRest*38.0)), 0.05, 1.0);')};
+[skinMat,skinMatH].forEach(m=>{m.extensions={derivatives:true};m.onBeforeCompile=skinPatch});
+const M={teeth:[0xe9dfc6,0xdccfae,0xcbb88f].map(c=>new T.MeshPhysicalMaterial({color:c,roughness:.33,clearcoat:.6,clearcoatRoughness:.3,envMapIntensity:.7})),
+ eye:new T.MeshPhysicalMaterial({color:0xf3f0e8,roughness:.18,clearcoat:1,clearcoatRoughness:.05,emissive:0xffffff,emissiveIntensity:.1}),
+ pup:new T.MeshStandardMaterial({color:0x020202,roughness:.1}),
+ claw:new T.MeshPhysicalMaterial({color:0x1d2018,roughness:.3,clearcoat:.8,clearcoatRoughness:.2,envMapIntensity:.9}),
+ wall:new T.MeshStandardMaterial({color:0x2a2824,roughness:1,envMapIntensity:.2}),wood:new T.MeshStandardMaterial({color:0x4d3a29,roughness:.8,envMapIntensity:.25}),
+ floor:new T.MeshStandardMaterial({color:0x0a0a0b,roughness:.92,envMapIntensity:.25}),glass:new T.MeshStandardMaterial({color:0x9fb0c0,roughness:.05,transparent:true,opacity:.1})};
+[...M.teeth,M.eye,M.claw].forEach(m=>{m.envMap=window.__env;m.needsUpdate=true});
+const fl=new T.Mesh(new T.PlaneGeometry(40,40),M.floor);fl.rotation.x=-Math.PI/2;fl.receiveShadow=true;scene.add(fl);
+const mesh=(g,m)=>{const o=new T.Mesh(g,m);o.castShadow=true;o.receiveShadow=true;return o};
+const grp=(par,x=0,y=0,z=0)=>{const g=new T.Group();g.position.set(x,y,z);if(par)par.add(g);return g};
+const dispose=o=>o.traverse(c=>{if(c.geometry)c.geometry.dispose()});
+
+/* ---- campos de distancia ---- */
+const hs=(i,j,k)=>{let h=(Math.imul(i,374761393)+Math.imul(j,668265263)+Math.imul(k,1440662683))|0;h=Math.imul(h^(h>>>13),1274126177);return((h^(h>>>16))>>>0)/4294967296};
+function vn(x,y,z){const i=Math.floor(x),j=Math.floor(y),k=Math.floor(z);let a=x-i,b=y-j,c=z-k;a=a*a*(3-2*a);b=b*b*(3-2*b);c=c*c*(3-2*c);const l=(p,q,t)=>p+(q-p)*t;
+ return l(l(l(hs(i,j,k),hs(i+1,j,k),a),l(hs(i,j+1,k),hs(i+1,j+1,k),a),b),l(l(hs(i,j,k+1),hs(i+1,j,k+1),a),l(hs(i,j+1,k+1),hs(i+1,j+1,k+1),a),b),c)}
+const smin=(a,b,k)=>{const h=Math.max(k-Math.abs(a-b),0)/k;return Math.min(a,b)-h*h*k*.25};
+function rc(a,b,r1,r2,k,bone){const bx=b[0]-a[0],by=b[1]-a[1],bz=b[2]-a[2],l2=bx*bx+by*by+bz*bz,rr=r1-r2,a2=l2-rr*rr,il2=1/l2;
+ return{k,bone,lo:[Math.min(a[0]-r1,b[0]-r2),Math.min(a[1]-r1,b[1]-r2),Math.min(a[2]-r1,b[2]-r2)],hi:[Math.max(a[0]+r1,b[0]+r2),Math.max(a[1]+r1,b[1]+r2),Math.max(a[2]+r1,b[2]+r2)],
+ d(px,py,pz){const ax=px-a[0],ay=py-a[1],az=pz-a[2],y=ax*bx+ay*by+az*bz,z=y-l2,qx=ax*l2-bx*y,qy=ay*l2-by*y,qz=az*l2-bz*y,x2=qx*qx+qy*qy+qz*qz,y2=y*y*l2,z2=z*z*l2,kk=Math.sign(rr)*rr*rr*x2;
+  if(Math.sign(z)*a2*z2>kk)return Math.sqrt(x2+z2)*il2-r2;if(Math.sign(y)*a2*y2<kk)return Math.sqrt(x2+y2)*il2-r1;return(Math.sqrt(x2*a2*il2)+y*rr)*il2-r1}}}
+function sph(c,r,k,bone){return{k,bone,lo:[c[0]-r,c[1]-r,c[2]-r],hi:[c[0]+r,c[1]+r,c[2]+r],d:(x,y,z)=>Math.hypot(x-c[0],y-c[1],z-c[2])-r}}
+function ell(c,r,X,k,bone){X=X||[[1,0,0],[0,1,0],[0,0,1]];const m=Math.max(...r);
+ return{k,bone,lo:[c[0]-m,c[1]-m,c[2]-m],hi:[c[0]+m,c[1]+m,c[2]+m],d(x,y,z){const px=x-c[0],py=y-c[1],pz=z-c[2];
+  const lx=(px*X[0][0]+py*X[0][1]+pz*X[0][2])/r[0],ly=(px*X[1][0]+py*X[1][1]+pz*X[1][2])/r[1],lz=(px*X[2][0]+py*X[2][1]+pz*X[2][2])/r[2];
+  const k0=Math.sqrt(lx*lx+ly*ly+lz*lz),k1=Math.sqrt((lx/r[0])**2+(ly/r[1])**2+(lz/r[2])**2);return k1>1e-9?k0*(k0-1)/k1:-Math.min(...r)}}}
+function vert(y0,y1,zb,sp,r,bone){const n=Math.round((y1-y0)/sp);return{k:.012,bone,lo:[-r,y0-r,zb-r],hi:[r,y1+r,zb+r],d(x,y,z){const t=clamp(Math.round((y-y0)/sp),0,n);return Math.hypot(x,y-(y0+t*sp),z-zb)-r}}}
+function field(prims,subs,extra){return(x,y,z)=>{let d=1e9;
+ for(const p of prims){const bx=Math.max(p.lo[0]-x,0,x-p.hi[0]),by=Math.max(p.lo[1]-y,0,y-p.hi[1]),bz=Math.max(p.lo[2]-z,0,z-p.hi[2]);if(Math.sqrt(bx*bx+by*by+bz*bz)>d+p.k)continue;d=smin(d,p.d(x,y,z),p.k)}
+ for(const s of subs){const bx=Math.max(s.lo[0]-x,0,x-s.hi[0]),by=Math.max(s.lo[1]-y,0,y-s.hi[1]),bz=Math.max(s.lo[2]-z,0,z-s.hi[2]);if(Math.sqrt(bx*bx+by*by+bz*bz)>s.k-d)continue;d=-smin(-d,s.d(x,y,z),s.k)}
+ return extra?extra(x,y,z,d):d}}
+function bounds(prims,m){const lo=[1e9,1e9,1e9],hi=[-1e9,-1e9,-1e9];for(const p of prims)for(let i=0;i<3;i++){lo[i]=Math.min(lo[i],p.lo[i]-m);hi[i]=Math.max(hi[i],p.hi[i]+m)}return[lo,hi]}
+
+/* ---- malla por superficie (surface nets) con refinado adaptativo ---- */
+const EDGES=[];for(let a=0;a<8;a++)for(const bit of[1,2,4])if(!(a&bit))EDGES.push([a,a|bit]);
+function polygonize(F,lo,hi,h,keep){
+ const nx=Math.ceil((hi[0]-lo[0])/h)+1,ny=Math.ceil((hi[1]-lo[1])/h)+1,nz=Math.ceil((hi[2]-lo[2])/h)+1,NXY=nx*ny,N=NXY*nz,C=4;
+ const cnx=Math.ceil(nx/C),cny=Math.ceil(ny/C),cnz=Math.ceil(nz/C),cval=new Float32Array(cnx*cny*cnz),marked=[],thr=.866*C*h*1.25+.004;
+ for(let ck=0;ck<cnz;ck++)for(let cj=0;cj<cny;cj++)for(let ci=0;ci<cnx;ci++){const d=F(lo[0]+(ci*C+C/2)*h,lo[1]+(cj*C+C/2)*h,lo[2]+(ck*C+C/2)*h);cval[ci+cnx*(cj+cny*ck)]=d;if(Math.abs(d)<thr)marked.push(ci,cj,ck)}
+ const val=new Float32Array(N);
+ for(let k=0;k<nz;k++){const ck=Math.min(cnz-1,(k/C)|0);for(let j=0;j<ny;j++){const row=cnx*(Math.min(cny-1,(j/C)|0)+cny*ck),b=nx*j+NXY*k;for(let i=0;i<nx;i++)val[b+i]=cval[row+Math.min(cnx-1,(i/C)|0)]}}
+ const done=new Uint8Array(N);
+ for(let m=0;m<marked.length;m+=3){const i0=marked[m]*C,j0=marked[m+1]*C,k0=marked[m+2]*C;
+  for(let k=k0;k<=Math.min(nz-1,k0+C);k++)for(let j=j0;j<=Math.min(ny-1,j0+C);j++)for(let i=i0;i<=Math.min(nx-1,i0+C);i++){const id=i+nx*j+NXY*k;if(!done[id]){done[id]=1;val[id]=F(lo[0]+i*h,lo[1]+j*h,lo[2]+k*h)}}}
+ const OFF=[0,1,nx,1+nx,NXY,1+NXY,nx+NXY,1+nx+NXY],vmap=new Int32Array(N).fill(-1),pos=[],cells=[],v=new Float32Array(8);
+ for(let m=0;m<marked.length;m+=3){const i0=marked[m]*C,j0=marked[m+1]*C,k0=marked[m+2]*C;
+  for(let k=k0;k<Math.min(nz-1,k0+C);k++)for(let j=j0;j<Math.min(ny-1,j0+C);j++)for(let i=i0;i<Math.min(nx-1,i0+C);i++){
+   const id=i+nx*j+NXY*k;let mk=0;for(let b=0;b<8;b++){v[b]=val[id+OFF[b]];if(v[b]<0)mk|=1<<b}if(mk===0||mk===255)continue;
+   let sx=0,sy=0,sz=0,cnt=0;for(const[a,b]of EDGES){if(((mk>>a)&1)!==((mk>>b)&1)){const t=v[a]/(v[a]-v[b]);sx+=(a&1)+t*((b&1)-(a&1));sy+=((a>>1)&1)+t*(((b>>1)&1)-((a>>1)&1));sz+=((a>>2)&1)+t*(((b>>2)&1)-((a>>2)&1));cnt++}}
+   vmap[id]=pos.length/3;pos.push(lo[0]+(i+sx/cnt)*h,lo[1]+(j+sy/cnt)*h,lo[2]+(k+sz/cnt)*h);cells.push(i,j,k)}}
+ const idx=[];
+ const quad=(c0,c1,c2,c3)=>{const q0=vmap[c0],q1=vmap[c1],q2=vmap[c2],q3=vmap[c3];if(q0<0||q1<0||q2<0||q3<0)return;
+  if(keep){const cx=(pos[q0*3]+pos[q1*3]+pos[q2*3]+pos[q3*3])/4,cy=(pos[q0*3+1]+pos[q1*3+1]+pos[q2*3+1]+pos[q3*3+1])/4,cz=(pos[q0*3+2]+pos[q1*3+2]+pos[q2*3+2]+pos[q3*3+2])/4;if(!keep(cx,cy,cz))return}
+  idx.push(q0,q1,q2,q0,q2,q3)};
+ for(let c=0;c<cells.length;c+=3){const i=cells[c],j=cells[c+1],k=cells[c+2],id=i+nx*j+NXY*k,s0=val[id]<0;
+  if(j>0&&k>0&&(val[id+1]<0)!==s0)quad(id,id-nx,id-nx-NXY,id-NXY);
+  if(i>0&&k>0&&(val[id+nx]<0)!==s0)quad(id,id-NXY,id-1-NXY,id-1);
+  if(i>0&&j>0&&(val[id+NXY]<0)!==s0)quad(id,id-1,id-1-nx,id-nx)}
+ const n=pos.length/3,P3=new Float32Array(pos),NR=new Float32Array(n*3),e=h*.4;
+ for(let q=0;q<n;q++){const x=P3[q*3],y=P3[q*3+1],z=P3[q*3+2];let gx=F(x+e,y,z)-F(x-e,y,z),gy=F(x,y+e,z)-F(x,y-e,z),gz=F(x,y,z+e)-F(x,y,z-e);const L=Math.hypot(gx,gy,gz)||1;gx/=L;gy/=L;gz/=L;
+  const d=F(x,y,z);if(Math.abs(d)<h){P3[q*3]-=gx*d*.85;P3[q*3+1]-=gy*d*.85;P3[q*3+2]-=gz*d*.85}NR[q*3]=gx;NR[q*3+1]=gy;NR[q*3+2]=gz}
+ for(let t=0;t<idx.length;t+=3){const a=idx[t]*3,b=idx[t+1]*3,c=idx[t+2]*3;
+  const ux=P3[b]-P3[a],uy=P3[b+1]-P3[a+1],uz=P3[b+2]-P3[a+2],wx=P3[c]-P3[a],wy=P3[c+1]-P3[a+1],wz=P3[c+2]-P3[a+2];
+  const fx=uy*wz-uz*wy,fy=uz*wx-ux*wz,fz=ux*wy-uy*wx;if(fx*(NR[a]+NR[b]+NR[c])+fy*(NR[a+1]+NR[b+1]+NR[c+1])+fz*(NR[a+2]+NR[b+2]+NR[c+2])<0){const s=idx[t+1];idx[t+1]=idx[t+2];idx[t+2]=s}}
+ return{pos:P3,nor:NR,idx}}
+function skinW(pos,prims,sig,bi,adj){const n=pos.length/3,SI=new Uint16Array(n*4),SW=new Float32Array(n*4),ds=new Float32Array(prims.length);
+ for(let q=0;q<n;q++){const x=pos[q*3],y=pos[q*3+1],z=pos[q*3+2];let m=0;for(let i=0;i<prims.length;i++){ds[i]=prims[i].d(x,y,z);if(ds[i]<ds[m])m=i}
+  const A=adj.get(prims[m].bone),acc=new Map();for(let i=0;i<prims.length;i++){const b=prims[i].bone;if(!A.has(b))continue;const wv=Math.exp(-(ds[i]-ds[m])/sig);acc.set(b,(acc.get(b)||0)+wv)}
+  const top=[...acc].sort((a,b)=>b[1]-a[1]).slice(0,4),tot=top.reduce((s,t)=>s+t[1],0);top.forEach(([b,wv],i)=>{SI[q*4+i]=bi.get(b);SW[q*4+i]=wv/tot})}
+ return{SI,SW}}
+function skinned(r,sk,morphs){const g=new T.BufferGeometry();if(morphs){g.morphAttributes.position=morphs.map(a=>new T.BufferAttribute(a,3));g.morphTargetsRelative=true}g.setAttribute('position',new T.BufferAttribute(r.pos,3));g.setAttribute('normal',new T.BufferAttribute(r.nor,3));
+ g.setAttribute('skinIndex',new T.Uint16BufferAttribute(sk.SI,4));g.setAttribute('skinWeight',new T.Float32BufferAttribute(sk.SW,4));g.setIndex(r.idx);
+ const m=new T.SkinnedMesh(g,morphs?skinMat:skinMatH);m.castShadow=true;m.receiveShadow=true;m.frustumCulled=false;return m}
+function toothGeo(w,h,d,pointy){const g=new T.BoxGeometry(1,1,1,4,6,3),p=g.attributes.position;
+ for(let i=0;i<p.count;i++){let x=p.getX(i),y=p.getY(i),z=p.getZ(i);const L=Math.hypot(x,y,z)||1;x=x*.5+x/L*.4;y=y*.6+y/L*.35;z=z*.5+z/L*.4;const tt=.5-y;x*=1-pointy*.55*tt*tt;z*=1-.35*tt;p.setXYZ(i,x*w,y*h,z*d)}
+ g.computeVertexNormals();return g}
+function clawGeo(r,len,s){const g=new T.ConeGeometry(r,len,12,10);g.rotateX(Math.PI);g.translate(0,-len/2,0);const p=g.attributes.position;
+ for(let i=0;i<p.count;i++){const y=p.getY(i),t=-y/len;p.setX(i,p.getX(i)-s*.5*len*t*t);p.setZ(i,p.getZ(i)*.8)}g.computeVertexNormals();return g}
+function march(F,o,dir){let t=0;for(let i=0;i<300;i++){const x=o[0]+dir[0]*t,y=o[1]+dir[1]*t,z=o[2]+dir[2]*t,d=F(x,y,z);if(d<.0004)return[x,y,z];t+=Math.max(d*.9,.0004);if(t>1)break}return null}
+let rnd;const seed=s=>{rnd=()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}};
+
+/* ---- escultura ---- */
+let rig=null,J=null,legT=.55,legS=.56,footH=.091,natural=2.33,sculpting=false,again=false;
+async function sculpt(){
+ if(sculpting){again=true;return}sculpting=true;const t0=performance.now();const busy=$('#busy');busy.classList.add('on');
+ const say=async t=>{$('#busyt').textContent=t;await tick()};
+ try{
+ await say('Montando esqueleto…');
+ const g=P.grosor,D=P.dedos,B=P.brazos,Q=CAL[cal];
+ const nr=new T.Group(),bones=[];
+ const mk=(par,x,y,z)=>{const b=new T.Bone();b.position.set(x,y,z);if(par)par.add(b);bones.push(b);return b};
+ legT=.55*P.piernas;legS=.56*P.piernas;
+ const root=mk(null,0,0,0),hips=mk(root,0,footH+legT+legS,0),spine=mk(hips,0,.02,0),chest=mk(spine,0,.4,0),neck=mk(chest,0,.33,0),head=mk(neck,0,.12,0);
+ const nJ={hips,sp:spine,ch:chest,nk:neck,hd:head,arm:{},leg:{},fing:{},eyes:[]};
+ const ua=.5*B,fa=.48*B;
+ for(const s of[1,-1]){const sh=mk(chest,s*(.15*g+.02),.26,0);sh.rotation.z=s*.28;const el=mk(sh,0,-ua,0);el.rotation.x=-.08;const wr=mk(el,0,-fa,0);
+  const fs=[];[[.026,.95],[.009,1.08],[-.008,1.04],[-.024,.88]].forEach(([zo,k])=>{const L=[.062,.05,.04].map(v=>v*D*k);const b1=mk(wr,0,-.098,zo);b1.rotation.x=-(zo/.026)*.07;
+   const b2=mk(b1,0,-L[0],0),b3=mk(b2,0,-L[1],0),tip=mk(b3,0,-L[2],0);fs.push({b:[b1,b2,b3],tip,th:false,sp:b1.rotation.x,L})});
+  {const L=[.045,.038,.032].map(v=>v*D);const b1=mk(wr,-s*.012,-.032,.03);b1.rotation.set(-.55,0,-s*.3);const b2=mk(b1,0,-L[0],0),b3=mk(b2,0,-L[1],0),tip=mk(b3,0,-L[2],0);fs.push({b:[b1,b2,b3],tip,th:true,L})}
+  nJ.arm[s]={sh,el,wr};nJ.fing[s]=fs}
+ for(const s of[1,-1]){const hp=mk(hips,s*.08*g,-.03,0);hp.rotation.z=s*.05;const kn=mk(hp,0,-legT,0),an=mk(kn,0,-legS,0);an.rotation.z=-s*.05;nJ.leg[s]={hp,kn,an}}
+ nr.add(root);nr.updateMatrixWorld(true);
+ const W=(b,x=0,y=0,z=0)=>{const v=b.localToWorld(new T.Vector3(x,y,z));return[v.x,v.y,v.z]};
+ const AX=b=>{const q=b.getWorldQuaternion(new T.Quaternion());return[[1,0,0],[0,1,0],[0,0,1]].map(a=>new T.Vector3(...a).applyQuaternion(q).toArray())};
+ /* cuerpo */
+ const BP=[],add=p=>(BP.push(p),p);
+ add(ell(W(chest,0,.06,0),[.14*g,.2,.105*g],null,.06,chest));
+ add(rc(W(hips,0,.06,0),W(spine,0,.3,0),.1*g,.083*g,.06,spine));
+ add(ell(W(hips,0,.03,0),[.13*g,.1,.085*g],null,.05,hips));
+ for(const s of[1,-1]){add(sph(W(hips,s*.105*g,.07,.035),.028,.03,hips));
+  add(rc(W(chest,s*.025,.285,.065*g),W(chest,s*(.15*g+.01),.28,.02),.012,.014,.018,chest));
+  add(rc(W(neck,0,0,-.015),W(chest,s*.14*g,.27,-.02),.045*g,.028,.04,chest));
+  add(ell(W(chest,s*.075*g,.13,-.08*g),[.055,.075,.022],null,.035,chest))}
+ const chY=W(chest)[1],hipY=W(hips)[1],nkY=W(neck)[1];
+ add(vert(hipY+.08,chY,-.078*g,.034,.012,spine));add(vert(chY+.034,nkY-.01,-.094*g,.034,.013,chest));
+ add(rc(W(neck,0,-.02,0),W(head,0,.03,.01),.05*g,.04*g,.03,neck));
+ for(const s of[1,-1])add(rc(W(head,s*.048,.02,-.005),W(chest,s*.02,.325,.07*g),.011,.012,.02,neck));
+ const HP=[ell(W(head,0,.13,-.005),[.11,.132,.122],null,.04,head),ell(W(head,0,.07,.03),[.098,.08,.098],null,.05,head),sph(W(head,0,.03,.085),.03,.04,head)];
+ for(const s of[1,-1])HP.push(sph(W(head,s*.066,.112,.078),.024,.03,head),rc(W(head,s*.012,.19,.097),W(head,s*.07,.184,.082),.016,.013,.025,head));
+ HP.forEach(add);
+ for(const s of[1,-1]){const a=nJ.arm[s];add(sph(W(a.sh),.048*g,.035,a.sh));add(rc(W(a.sh),W(a.el),.04*g,.03*g,.03,a.sh));add(sph(W(a.el,0,0,-.012),.027*g,.02,a.el));add(rc(W(a.el),W(a.wr),.031*g,.021*g,.025,a.el))}
+ for(const s of[1,-1]){const l=nJ.leg[s];add(rc(W(l.hp,0,.02,0),W(l.kn),.062*g,.04*g,.05,l.hp));add(sph(W(l.kn,0,.005,.025),.025,.02,l.kn));add(rc(W(l.kn),W(l.an),.04*g,.024*g,.025,l.kn));
+  for(const t of[1,-1])add(sph(W(l.an,t*.019,0,0),.02,.012,l.an));
+  add(rc(W(l.an,0,-.055,-.035),W(l.an,0,-.064,.13),.028,.025,.02,l.an));add(rc(W(l.an,0,-.064,.13),W(l.an,0,-.072,.215),.024,.013,.015,l.an))}
+ /* músculos: elipsoides anatómicos que crecen con cada control */
+ const MS=[],mus=(zone,s,c,r,X,bone,flex)=>MS.push({zone,s,c,r,X,bone,flex});
+ for(const s of[1,-1]){const a=nJ.arm[s],l=nJ.leg[s],As=AX(a.sh),Ae=AX(a.el),Ah=AX(l.hp),Ak=AX(l.kn);
+  mus('hombros',s,W(a.sh,0,-.055,0),[.05,.085,.054],As,a.sh);
+  mus('brazos',s,W(a.sh,0,-ua*.56,.022),[.03,.115*B,.034],As,a.sh,W(a.sh,0,-ua*.52,.03));
+  mus('brazos',s,W(a.sh,0,-ua*.48,-.024),[.032,.125*B,.031],As,a.sh);
+  mus('antebrazos',s,W(a.el,0,-fa*.24,.008),[.033,.12*B,.03],Ae,a.el);
+  mus('pecho',s,W(chest,s*.078,.215,.07*g),[.088,.056,.024],null,chest);
+  mus('espalda',s,W(chest,s*.105*g,.04,-.035),[.048,.13,.055],null,chest);
+  mus('espalda',s,W(chest,s*.062,.255,-.055),[.065,.05,.032],null,chest);
+  mus('abdomen',s,W(spine,s*.034,.19,.07*g),[.036,.145,.03],null,spine);
+  mus('muslos',s,W(hips,s*.07*g,-.035,-.065*g),[.075,.085,.065],null,hips);
+  mus('muslos',s,W(l.hp,0,-legT*.42,.03),[.06,.2*P.piernas,.054],Ah,l.hp);
+  mus('muslos',s,W(l.hp,0,-legT*.52,-.03),[.05,.19*P.piernas,.048],Ah,l.hp);
+  mus('gemelos',s,W(l.kn,0,-.14,-.02),[.034,.085,.036],Ak,l.kn)}
+ const fz=m=>P.masa*P['m_'+m.zone];
+ const musPrims=mode=>MS.map(m=>{let f=fz(m),c=m.c,r=m.r;if(mode==='tense')f*=1.45;
+   if(mode==='flex'+m.s&&m.flex){f=Math.max(f,.45)*1.1;c=m.flex;r=[r[0]*1.55,r[1]*.8,r[2]*1.6]}
+   if(f<.03)return null;const p=ell(c,r.map(v=>v*(.45+.55*f)*g),m.X,.02+.012*f,m.bone);p.mz=m;return p}).filter(Boolean);
+ const BM0=BP.slice();musPrims('base').forEach(add);
+ const chestF=P.masa*P.m_pecho,ribA=.0038*clamp(1-chestF*.7,.15,1);
+ const fAb=P.masa*P.m_abdomen,absA=.0034*clamp((fAb-.2)/.8,0,1.3),ay0=W(spine,0,.07,0)[1],ay1=W(spine,0,.36,0)[1];
+ /* cara: ojos y boca colocados sobre la superficie real */
+ await say('Tallando la cara…');
+ const F0=field(HP,[]),SUB=[],hb=W(head),eR=.024*P.ojos,eyes=[];
+ for(const s of[1,-1]){const p=march(F0,[hb[0]+s*.047,hb[1]+.152,hb[2]+.4],[0,0,-1]);if(!p)continue;const c=[p[0],p[1],p[2]-eR*.5];eyes.push({c,s});SUB.push(sph(c,eR*1.3,.01,head))}
+ const Wd=1.05*P.sonrisa,curve=[];
+ for(let i=0;i<=16;i++){const u=i/8-1,ph=u*Wd,dir=[Math.sin(ph),0,Math.cos(ph)],y=hb[1]+.064+.02*u*u*P.sonrisa,o=[hb[0]+dir[0]*.4,y,hb[2]+.03+dir[2]*.4];
+  const p=march(F0,o,[-dir[0],0,-dir[2]]);if(p)curve.push({p,dir,u})}
+ for(let i=0;i<curve.length-1;i++){const A=curve[i],Bq=curve[i+1],ia=[A.p[0]-A.dir[0]*.004,A.p[1],A.p[2]-A.dir[2]*.004],ib=[Bq.p[0]-Bq.dir[0]*.004,Bq.p[1],Bq.p[2]-Bq.dir[2]*.004];
+  SUB.push(rc(ia,ib,.0165*(1-.5*A.u*A.u),.0165*(1-.5*Bq.u*Bq.u),.005,head))}
+ const NA=.0011,NF=22,ry0=chY-.13,ry1=chY+.18,rx1=.15*g;
+ const extra=(x,y,z,d)=>{if(d>.02||d<-.02)return d;d+=NA*(vn(x*NF,y*NF,z*NF)-.5)*2+.0006*(vn(x*70+3,y*70,z*70)-.5)*2;
+  if(y>ry0&&y<ry1&&z>-.07){const ax=Math.abs(x);if(ax>.022&&ax<rx1){const c=Math.cos((y+.45*z)/.034*6.2832),bump=c>0?c*c:0;d-=ribA*bump*Math.min(1,(ax-.022)/.03)*Math.min(1,(rx1-ax)/.035)*Math.min(1,(y-ry0)/.05)*Math.min(1,(ry1-y)/.05)}}
+  if(absA>0&&z>.02&&y>ay0&&y<ay1){const ax=Math.abs(x);if(ax<.075){let gr=Math.exp(-((x/.0075)**2));if(ax<.062)for(const t of[.28,.53,.78])gr+=.75*Math.exp(-(((y-(ay0+(ay1-ay0)*t))/.0065)**2));d+=absA*gr*Math.min(1,(.075-ax)/.015)}}return d};
+ const FB=field(BP,SUB,extra);
+ /* manos */
+ const CUT=.84,arms={};
+ for(const s of[1,-1]){const a=nJ.arm[s];arms[s]={A:W(a.el),Bv:W(a.wr)}}
+ const tArm=(s,x,y,z)=>{const{A,Bv}=arms[s],dx=Bv[0]-A[0],dy=Bv[1]-A[1],dz=Bv[2]-A[2],L2=dx*dx+dy*dy+dz*dz,t=((x-A[0])*dx+(y-A[1])*dy+(z-A[2])*dz)/L2;
+  const r=Math.hypot(x-A[0]-dx*t,y-A[1]-dy*t,z-A[2]-dz*t);return[t,r]};
+ const ef=.004/fa,hands={},gh=.85+.15*g;
+ for(const s of[1,-1]){const a=nJ.arm[s],HPs=[],h=p=>(HPs.push(p),p),ax=AX(a.wr),fA=W(a.el,0,-fa*.7,0);
+  h(rc(fA,W(a.wr),.024*g,.021*g,.02,a.el));h(sph(W(a.wr,0,-.012,0),.022*gh,.012,a.wr));h(ell(W(a.wr,0,-.055,0),[.017*gh,.052,.04*gh],ax,.02,a.wr));
+  for(const f of nJ.fing[s]){const[b1,b2,b3]=f.b,R=f.th?1.25:1;
+   if(f.th)h(rc(W(a.wr,-s*.01,-.03,.022),W(b1),.014*gh,.011*gh,.012,b1));else h(sph(W(b1),.0112*gh,.01,a.wr));
+   h(rc(W(b1),W(b2),.0092*R*gh,.0082*R*gh,.006,b1));h(sph(W(b2),.0096*R*gh,.004,b2));h(rc(W(b2),W(b3),.0082*R*gh,.007*R*gh,.006,b2));h(sph(W(b3),.0083*R*gh,.004,b3));h(rc(W(b3),W(f.tip,0,.004,0),.007*R*gh,.0056*R*gh,.005,b3))}
+  hands[s]=HPs}
+ /* mallado */
+ await say('Esculpiendo el cuerpo…');
+ const keepB=(x,y,z)=>{for(const s of[1,-1]){const[t,r]=tArm(s,x,y,z);if(t>CUT+ef&&r<.07)return false}return true};
+ const[blo,bhi]=bounds(BP,.02);bhi[1]=Math.min(bhi[1],2.6);blo[1]=Math.max(blo[1],-.01);
+ const rb=polygonize(FB,blo,bhi,Q.b,keepB);
+ const bi=new Map(bones.map((b,i)=>[b,i])),adj=new Map(bones.map(b=>[b,new Set([b,...(b.parent&&b.parent.isBone?[b.parent]:[]),...b.children.filter(c=>c.isBone)])]));
+ await say('Pesando el esqueleto…');
+ const skB=skinW(rb.pos,BP,.012,bi,adj);
+ await say('Calculando la deformación muscular…');
+ const morphFor=(mode)=>{const mp=musPrims(mode),n=rb.pos.length/3,out=new Float32Array(n*3),cache=new Map();
+  const fieldsOf=bix=>{if(!cache.has(bix)){const b=bones[bix],base=BP.filter(p=>p.bone===b),mod=[...BM0.filter(p=>p.bone===b),...mp.filter(p=>p.bone===b)],changed=mp.some(p=>p.bone===b);
+    cache.set(bix,changed&&base.length?{Fb:field(base,[]),Fm:field(mod,[]),box:mp.filter(p=>p.bone===b&&(mode==='tense'||(p.mz.flex&&mode==='flex'+p.mz.s)))}:null)}return cache.get(bix)};
+  for(let q=0;q<n;q++){const bix=skB.SI[q*4],w=skB.SW[q*4],f=fieldsOf(bix);if(!f||!f.box.length)continue;
+   const x=rb.pos[q*3],y=rb.pos[q*3+1],z=rb.pos[q*3+2];let hit=false;for(const b of f.box)if(x>b.lo[0]-.03&&x<b.hi[0]+.03&&y>b.lo[1]-.03&&y<b.hi[1]+.03&&z>b.lo[2]-.03&&z<b.hi[2]+.03){hit=true;break}if(!hit)continue;
+   const nx=rb.nor[q*3],ny=rb.nor[q*3+1],nz=rb.nor[q*3+2],d0=f.Fb(x,y,z);let t=-(f.Fm(x,y,z)-d0);t-=f.Fm(x+nx*t,y+ny*t,z+nz*t)-d0;
+   t=clamp(t,-.01,.045)*clamp((w-(mode==='tense'?.35:.62))/.3,0,1);out[q*3]=nx*t;out[q*3+1]=ny*t;out[q*3+2]=nz*t}return out};
+ const morphs=[morphFor('tense'),morphFor('flex1'),morphFor('flex-1')];
+ const meshes=[skinned(rb,skB,morphs)];let nt=rb.idx.length/3;
+ for(const s of[1,-1]){await say(s>0?'Esculpiendo la mano izquierda…':'Esculpiendo la mano derecha…');
+  const FH=field(hands[s],[],(x,y,z,d)=>Math.abs(d)>.01?d:d+.0006*(vn(x*90,y*90,z*90)-.5)*2);const[lo,hi]=bounds(hands[s],.012);
+  const r=polygonize(FH,lo,hi,Q.h,(x,y,z)=>tArm(s,x,y,z)[0]>CUT-ef);meshes.push(skinned(r,skinW(r.pos,hands[s],.004,bi,adj)));nt+=r.idx.length/3}
+ await say('Poniendo dientes y ojos…');
+ const skel=new T.Skeleton(bones);meshes.forEach(m=>{nr.add(m);m.bind(skel)});
+ /* dientes */
+ seed(7);
+ if(curve.length>4){const cc=new T.CatmullRomCurve3(curve.map(c=>new T.Vector3(...c.p))),n=Math.round(P.dientes),arc=cc.getLength();
+  for(const up of[1,-1])for(let i=0;i<n;i++){const u=(i+.5)/n,uu=u*2-1,p=cc.getPointAt(u),o=new T.Vector3(p.x-hb[0],0,p.z-hb[2]-.03).normalize(),sc=1-.35*uu*uu;
+   const hh=(up>0?.0165:.0145)*sc*(.9+.2*rnd()),ww=arc/n*.94,can=Math.abs(Math.abs(uu)-.55)<.08,tm=mesh(toothGeo(ww,hh*(can?1.25:1),.008*sc,can?1:.12+.2*rnd()),M.teeth[(rnd()*3)|0]);
+   tm.position.set(p.x-o.x*.006,p.y+up*(hh/2-.0004),p.z-o.z*.006);tm.lookAt(tm.position.clone().add(o));if(up<0)tm.rotateZ(Math.PI);tm.rotateZ((rnd()-.5)*.14);tm.rotateX((rnd()-.5)*.12);tm.castShadow=false;head.attach(tm)}}
+ /* ojos */
+ for(const{c,s}of eyes){const e=grp(null,...c);const sc=mesh(new T.SphereGeometry(eR,40,28),M.eye);e.add(sc);const pu=mesh(new T.SphereGeometry(eR*.24,16,12),M.pup);pu.position.z=eR*.92;pu.scale.z=.45;e.add(pu);
+  e.lookAt(c[0]+s*.15,c[1],c[2]+1);head.attach(e);e.userData.q0=e.quaternion.clone();nJ.eyes.push(e)}
+ /* garras */
+ for(const s of[1,-1])for(const f of nJ.fing[s]){const len=P.unas*(f.th?.8:1),cm=mesh(clawGeo(.0068*(f.th?1.2:1),len,s),M.claw);cm.position.y=-f.L[2]*.85;f.b[2].add(cm)}
+ if(rig){scene.remove(rig);dispose(rig)}rig=nr;scene.add(rig);nJ.body=meshes[0];J=nJ;
+ let top=0;for(let i=1;i<rb.pos.length;i+=3)top=Math.max(top,rb.pos[i]);natural=top||2.33;tris=nt;secs=((performance.now()-t0)/1000).toFixed(1);
+ setPose(pose,false);syncUI();
+ }catch(err){$('#busyt').textContent='Error al esculpir: '+err.message;sculpting=false;return}
+ busy.classList.remove('on');sculpting=false;if(again){again=false;sculpt()}
+}
+function applyPose(){if(!J)return;const p=POSES[pose],lg=p.leg;
+ J.hips.position.y=legT*Math.cos(lg.hx)+legS*Math.cos(lg.hx+lg.kn)+footH;
+ rig.scale.setScalar(P.altura/natural);rig.position.set(p.pos[0],0,p.pos[1]);rig.rotation.set(0,p.ry,p.rz);
+ J.sp.rotation.x=p.sp+P.joroba*.8;J.chBase=p.ch+P.joroba*.4;J.ch.rotation.x=J.chBase;J.nk.rotation.x=p.nk;J.hd.rotation.set(p.hd[0],p.hd[1],p.hd[2]);
+ for(const s of[1,-1]){const A=s>0?p.L:p.R,a=J.arm[s];a.sh.rotation.set(A.sx,(A.sy||0)*s,s*A.sz);a.el.rotation.x=A.el;
+  J.fing[s].forEach(f=>{const c=A.cu;if(f.th){f.b[0].rotation.set(-.55,0,-s*(.3+c*.3));f.b[1].rotation.z=-s*c*.4;f.b[2].rotation.z=-s*c*.3}else{f.b[0].rotation.set(f.sp,0,-s*c*.6);f.b[1].rotation.z=-s*c*.8;f.b[2].rotation.z=-s*c*.5}});
+  const l=J.leg[s];l.hp.rotation.set(lg.hx,0,s*lg.hz);l.kn.rotation.x=lg.kn;l.an.rotation.set(-(lg.hx+lg.kn),0,-s*lg.hz)}
+ M.eye.emissiveIntensity=P.brillo*.45;SU.uWr.value=P.arrugas*.0026;SU.uPore.value=P.poros*.00045;[skinMat,skinMatH].forEach(m=>{m.clearcoat=P.humedad;m.clearcoatRoughness=.32-.2*P.humedad;m.color.copy(SKIN_A).lerp(SKIN_B,P.tono);m.roughness=.62-.12*P.tono})}
+let setG=null,curSet='';
+function buildSet(kind){if(kind===curSet)return;curSet=kind;if(setG){scene.remove(setG);dispose(setG)}setG=new T.Group();scene.add(setG);
+ const box=(w,h,d,x,y,z,m=M.wall)=>{const b=mesh(new T.BoxGeometry(w,h,d),m);b.position.set(x,y,z);setG.add(b);return b};const H=3,D=.14,WW=6;
+ if(kind==='puerta'){const ow=.9,oh=2.05,sd=(WW-ow)/2;box(sd,H,D,-(ow/2+sd/2),H/2,0);box(sd,H,D,ow/2+sd/2,H/2,0);box(ow,H-oh,D,0,oh+(H-oh)/2,0);
+  box(.07,oh,D+.04,-ow/2-.03,oh/2,0,M.wood);box(.07,oh,D+.04,ow/2+.03,oh/2,0,M.wood);box(ow+.2,.07,D+.04,0,oh+.03,0,M.wood);
+  const hinge=grp(setG,-ow/2,0,-.07);hinge.rotation.y=1.2;const leaf=mesh(new T.BoxGeometry(.86,2,.04),M.wood);leaf.position.set(.43,1,0);hinge.add(leaf)}
+ if(kind==='ventana'){const ow=1.2,y0=.95,y1=1.95,sd=(WW-ow)/2;box(sd,H,D,-(ow/2+sd/2),H/2,0);box(sd,H,D,ow/2+sd/2,H/2,0);box(ow,y0,D,0,y0/2,0);box(ow,H-y1,D,0,y1+(H-y1)/2,0);
+  box(ow+.16,.05,.28,0,y0,.05,M.wood);box(.06,y1-y0,D+.03,-ow/2-.02,(y0+y1)/2,0,M.wood);box(.06,y1-y0,D+.03,ow/2+.02,(y0+y1)/2,0,M.wood);box(ow+.12,.06,D+.03,0,y1,0,M.wood);
+  box(.03,y1-y0,.03,0,(y0+y1)/2,-.03,M.wood);const gl=new T.Mesh(new T.PlaneGeometry(ow,y1-y0),M.glass);gl.position.set(0,(y0+y1)/2,-.03);setG.add(gl)}}
+function setLight(){const L={noche:[.16,.18,2.4,.6,0,.35,.9],linterna:[.05,0,1.1,.2,7,0,.15],estudio:[.6,1.7,2,.8,0,.6,1.4]}[luz];[hemi.intensity,key.intensity,rim.intensity,rim2.intensity,torch.intensity,room.intensity,pool.intensity]=L}
+function setPose(k,moveCam=true){pose=k;const p=POSES[k];buildSet(p.scene);applyPose();
+ if(moveCam){[orb.th,orb.ph,orb.d]=p.cam;orb.tg.set(p.cam[3],p.cam[4],0);placeCam()}
+ document.querySelectorAll('#poses button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.p===k))}
+function size(){const w=stage.clientWidth,h=stage.clientHeight;ren.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}
+const ro=new ResizeObserver(size);ro.observe(stage);
+
+/* órbita */
+const ptrs=new Map();let pinch0=0,d0=0;
+cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});if(ptrs.size===2){const[a,b]=[...ptrs.values()];pinch0=Math.hypot(a.x-b.x,a.y-b.y);d0=orb.d}});
+cv.addEventListener('pointermove',e=>{const p=ptrs.get(e.pointerId);if(!p)return;const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;
+ if(ptrs.size===1){orb.th-=dx*.008;orb.ph=clamp(orb.ph-dy*.006,.45,1.72)}else if(ptrs.size===2){const[a,b]=[...ptrs.values()];orb.d=clamp(d0*pinch0/Math.max(1,Math.hypot(a.x-b.x,a.y-b.y)),.5,12)}placeCam()});
+['pointerup','pointercancel'].forEach(t=>cv.addEventListener(t,e=>ptrs.delete(e.pointerId)));
+cv.addEventListener('wheel',e=>{e.preventDefault();orb.d=clamp(orb.d*(1+e.deltaY*.001),.5,12);placeCam()},{passive:false});
+
+/* panel */
+let rt=0;
+SLV.forEach(([k,,,,,f])=>$('#s_'+k).addEventListener('input',e=>{P[k]=+e.target.value;$('#o_'+k).textContent=f(P[k]);
+ if(RESCULPT.has(k)){clearTimeout(rt);rt=setTimeout(sculpt,450)}else applyPose();syncUI()}));
+$('#poses').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setPose(b.dataset.p)});
+$('#luces').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;luz=b.dataset.l;setLight();document.querySelectorAll('#luces button').forEach(x=>x.setAttribute('aria-pressed',x===b))});
+$('#cal').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.dataset.c===cal)return;cal=b.dataset.c;document.querySelectorAll('#cal button').forEach(x=>x.setAttribute('aria-pressed',x===b));sculpt()});
+$('#camb').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!J)return;const f=b.dataset.f;if(f==='cuerpo'){setPose(pose);return}
+ const o={cara:[J.hd,[0,.11,.05],.95],mano:[J.arm[1].wr,[0,-.1,0],.7],pie:[J.leg[1].an,[0,-.04,.08],.75]}[f];const v=o[0].localToWorld(new T.Vector3(...o[1]));orb.tg.copy(v);orb.th=.3+(POSES[pose].ry||0);orb.ph=f==='pie'?1.2:1.5;orb.d=o[2];placeCam()});
+$('#ver').addEventListener('change',e=>{ver=e.target.value;P={...VERSIONS.find(v=>v.id===ver).params};syncUI();sculpt()});
+$('#reset').addEventListener('click',()=>{P={...VERSIONS.find(v=>v.id===ver).params};syncUI();sculpt()});
+const ov=$('#ov');const show=(html,cap)=>{$('#ovc').innerHTML=html;$('#ovt').textContent=cap;ov.classList.add('on')};
+$('#ovx').addEventListener('click',()=>ov.classList.remove('on'));ov.addEventListener('click',e=>{if(e.target===ov)ov.classList.remove('on')});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')ov.classList.remove('on')});
+$('#copiar').addEventListener('click',async()=>{const txt=JSON.stringify({version:ver,pose,luz,calidad:cal,params:P});
+ try{await navigator.clipboard.writeText(txt);$('#copiar').textContent='Copiado ✓';setTimeout(()=>$('#copiar').textContent='Copiar parámetros',1600)}
+ catch(err){show(`<textarea readonly>${esc(txt)}</textarea>`,'Selecciona y copia este texto para pegármelo en el chat.')}});
+$('#foto').addEventListener('click',()=>{ren.render(scene,cam);const url=cv.toDataURL('image/png');
+ caps.push({t:'Captura '+(caps.length+1)+' · '+POSES[pose].label,d:'Solo en este navegador. Mándamela si quieres fijarla en el hub.',st:'pr',img:url});gal();
+ show(`<img src="${url}" alt="Captura del modelo">`,'Mantén pulsada la imagen para guardarla.')});
+document.addEventListener('click',e=>{const z=e.target.closest('[data-zoom]');if(z){const a=[...ASSETS,...caps][+z.dataset.zoom];show(`<img src="${esc(a.img)}" alt="${esc(a.t)}">`,a.t)}
+ const g=e.target.closest('[data-go]');if(g)document.getElementById(g.dataset.go).scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})});
+
+/* bucle */
+const still=matchMedia('(prefers-reduced-motion:reduce)').matches,clock=new T.Clock();
+function frame(){const t=clock.getElapsedTime();
+ if(J){if(!still){J.ch.rotation.x=J.chBase+.012*Math.sin(t*1.3);J.hd.rotation.z=POSES[pose].hd[2]+.025*Math.sin(t*.7);
+   for(const s of[1,-1])J.fing[s].forEach((f,i)=>{if(!f.th)f.b[1].rotation.x=.07*Math.sin(t*2.1+i*1.3+s)})}
+  if(J.body&&J.body.morphTargetInfluences){const mi=J.body.morphTargetInfluences,fl=s=>clamp((-J.arm[s].el.rotation.x-.3)/1.4,0,1);mi[0]=P.tension;mi[1]=fl(1);mi[2]=fl(-1)}
+  J.eyes.forEach(e=>{if($('#mirar').checked)e.lookAt(cam.position);else e.quaternion.copy(e.userData.q0)})}
+ ren.render(scene,cam);requestAnimationFrame(frame)}
+setLight();buildSet('libre');setPose('pie');size();requestAnimationFrame(frame);sculpt();
+}
+}
+</script>
+</body></html>

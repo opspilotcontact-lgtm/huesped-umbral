@@ -72,6 +72,24 @@ F2b (en la misma página, hecha en el ordenador):
 - **Walkie** (`js/f2/radio.js`): se coge y el gatillo es pulsar para hablar (la voz llega en F4). Empieza con la pila al 30 %, que dura 300 s llena y se gasta el triple mientras hablas. Con poca carga, el LED tiembla y suenan chasquidos; a cero se calla. La petaca de 4,5 V se cambia soltándola junto al walkie, y la vieja cae al lado.
 - **Papel del fax**: queda para una sola hoja. Sin papel, la respuesta se queda en memoria («SIN PAPEL»). Al soltar el rollo térmico encima del fax caben 12 hojas más y se imprime lo pendiente.
 
+## F3 · El Largo (hecha en el ordenador, falta probar en las gafas)
+
+Página `f3.html`: la misma noche que F2 (usa `js/f2.js` con `data-fase="3"`) pero con el Largo de verdad.
+
+- **Modelo** (`assets/largo.bin` + `assets/largo.json`, 1 MB): el esculpido v3 del hub, horneado a ~32.000 triángulos con 58 huesos. Se rehace con `cd herramientas && npm i && node hornear_largo.mjs [paso_cuerpo] [paso_manos]`; el script lee `herramientas/hub-v3.html` (copia del hub) y usa sus mismas funciones de campos de distancia. No hace falta para jugar.
+- **Cuerpo y animaciones** (`js/f3/cuerpo.js`): las posturas del hub mezcladas cada fotograma más cinemática inversa, para que la mano se agarre al canto REAL de tu puerta y la cabeza se encorve bajo tu dintel. Hay siete animaciones: asomar dedos, asomar cara, retirarse despacio, empujar el marco, quieto mirando, ladear la cabeza y caminar encorvado. La octava, dormido de pie, solo la ven el visor y las fotos; caminando también sale en el visor y en las fotos. La piel es negro mate con poros y sudor en el sombreado, y se vuelve pálida con la linterna cerca.
+- **IA** (`js/f3/largo3.js`, hereda rutas y pasos de `js/largo.js`):
+  - Ciclo de acecho, presión, asedio y retirada (3-4 min). Como mucho, un asomo fuerte (cara o más, o empujar) cada 90 s.
+  - Oído: el fax lo lleva a su umbral, la manivela y el pitido del flash lo acercan un umbral, y quieto y a oscuras 25 s en asedio pierde el rastro.
+  - Mirada: menos de 2 s, quieto y ladea la cabeza; entre 2 y 6 s, retrocede; la linterna lo echa (y gasta el doble, `dinamo.gastoExtra`); el flash lo esconde 20 s.
+  - Si vigilas un umbral 14 s, se cambia en silencio al de tu espalda y se asoma ahí.
+  - Una puerta sellada con sal la empuja: al tercer golpe `sal.romper(u)` y hay que reponerla.
+  - Nunca a menos de 1 m. Al retirarse deja arañazos en el marco.
+- **Avisos sin pantalla**: la estática del walkie sube con `largo.peligro` (`radio.peligro`) y los mandos laten si miras el umbral donde está.
+- En el ordenador, J recorre las animaciones en la puerta que miras y K para. `__f2.largo.demo('cara', ojo)` hace lo mismo desde la consola.
+
+Puerta de F3: tres personas lo prueban y pasan miedo sin un solo susto barato. El informe se guarda en `huesped-f3-informe`.
+
 ## Probar
 
 - En el PC: `python servir_lan.py --local` → http://127.0.0.1:18765 → «Probar en el ordenador».
@@ -98,6 +116,8 @@ F2b (en la misma página, hecha en el ordenador):
 - `python -m http.server` deja que Chrome cachee los módulos: al probar cambios, servir con `Cache-Control: no-store` o cambiar de puerto.
 - El fax y todo lo temporizado usan el reloj del juego, no `setTimeout`: así `avanzar()` lo prueba entero.
 - Objetos planos al caer: el giro sobre el suelo se calcula en orden YXZ; con XYZ, un papel girado quedaba inclinado.
+- Las posturas base del Largo nunca se devuelven tal cual: `mezclar` siempre copia. Si no, sumar la respiración cada fotograma las va doblando (la espalda acabó a 11 radianes).
+- Al andar, cada tramo de la ruta usa su propio largo y `avance` vuelve a 0 en cada ruta. Antes iba a saltos por tramos cortos.
 - Distancias de la rejilla en Float64: con Float32 el redondeo vuelve a encolar celdas y la cola se desborda (salas «inalcanzables»).
 
 ## Regla

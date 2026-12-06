@@ -60,6 +60,12 @@ export class Radio {
       // con poca pila, chasquidos sueltos
       if (this.carga < 0.15 && Math.random() < dt * 0.4) this.sonido?.sonar('estatica', this.walkie.getWorldPosition(new THREE.Vector3()), { vol: 0.25, alcance: 0.5 });
     }
+    // F3: la estática es el único aviso de peligro: sube cuando el Largo está cerca del umbral más próximo a ti
+    if (this.peligro !== undefined && this.sonido) {
+      if (!this.ruidoPeligro && this.sonido.ctx?.state === 'running') this.ruidoPeligro = this.sonido.bucle('estatica', this.walkie, { alcance: 0.6 });
+      const p = this.carga > 0 ? Math.pow(Math.max(0, this.peligro - 0.15) / 0.85, 1.6) : 0;
+      this.ruidoPeligro?.vol(p * 0.45 * (0.7 + 0.3 * Math.sin(t * 9) * Math.sin(t * 2.3)));
+    }
   }
 
   texto() { return `Walkie: pila ${Math.round(this.carga * 100)} %`; }

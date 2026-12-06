@@ -1,0 +1,7 @@
+{
+  "name": "herramientas-huesped",
+  "private": true,
+  "type": "module",
+  "description": "Horneado del Largo desde el hub v3 (no hace falta para jugar)",
+  "dependencies": { "three": "0.170.0" }
+}

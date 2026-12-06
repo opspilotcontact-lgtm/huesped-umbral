@@ -27,9 +27,16 @@ import { Dinamo } from './f2/dinamo.js';
 import { Cuaderno, crearPaginaSuelta } from './f2/cuaderno.js';
 import { Radio, crearPetaca, crearRollo } from './f2/radio.js';
 import { PAGINAS } from './reparto.js';
+import { LargoF3 } from './f3/largo3.js';
+import { cargarCuerpo } from './f3/cuerpo.js';
+
+// f3.html usa esta misma página con el Largo de verdad (modelo del hub, siete animaciones e IA con oído).
+const FASE3 = document.documentElement.dataset.fase === '3';
+const cuerpoLargo = FASE3 ? cargarCuerpo('assets/largo').catch(e => { console.error(e); return null; }) : null;
 
 const $ = s => document.querySelector(s);
-const informe = new Informe('huesped-f2-informe', 'F2');
+const FASE = document.documentElement.dataset.fase === '3' ? 'F3' : 'F2', CLAVE_INFORME = `huesped-${FASE.toLowerCase()}-informe`;
+const informe = new Informe(CLAVE_INFORME, FASE);
 const NIVELES = [0.6, 0.8, 0.88, 0.95];
 const TENUE = 0.42;
 const NUMERO_FAX = '957412368';           // en la QSL sale «957 41 2· 68»; la página 4 dice que es un 3
@@ -170,6 +177,7 @@ tiza.alUmbral = (u, viejo) => {
   sal.ponerUmbrales(lista);
 };
 sal.alSellar = u => largo?.sellados.add(u);
+sal.alRomper = u => largo?.sellados.delete(u);
 
 function rehacerMapa() {
   const clave = casa.version + '/' + umbralesVersion + '/' + walkieColocado;
@@ -226,6 +234,7 @@ camaraF.alFoto = foto => {
 camara.antes = desde => largo?.antesFoto(desde);
 camara.despues = () => largo?.despuesFoto();
 camara.alDisparar = pos => { largo?.flash(pos); };
+camaraF.alPitar = pos => { if (FASE3) largo?.oir(pos, 0.25, 'el pitido del flash', cabeza); };
 fax.alEnviar = pos => largo?.oir(pos, 1, 'el fax', cabeza);
 fax.alRecibir = () => { vibrar('left', 0.3, 80); hacerPapel(fax.hojas.at(-1).malla); };
 dinamo.alOirse = pos => largo?.oir(pos, 0.3, 'la manivela', cabeza);
@@ -266,7 +275,7 @@ function pintarPanel() {
   const cuenta = t => um.filter(u => u.tipo === t).length;
   const enMano = m => m?.objeto ? (m.objeto.userData.nombre || (m.objeto.userData.esFoto ? 'foto' : 'algo')) : '—';
   panel.pintar([
-    `F2 · ${fps} fps · ${fase === 'tiza' ? 'MARCA CON TIZA' : 'NOCHE'} · ${salaActual ? salaActual.rol : '?'}`,
+    `${FASE} · ${fps} fps · ${fase === 'tiza' ? 'MARCA CON TIZA' : 'NOCHE'} · ${salaActual ? salaActual.rol : '?'}`,
     `Puertas ${cuenta('puerta')} · ventanas ${cuenta('ventana')} · cruz ${cuenta('cruz') ? 'sí' : 'no'}`,
     `Manos: izq ${enMano(manoI)} · der ${enMano(manoD)}`.slice(0, 44),
     camaraF.texto(),
@@ -320,6 +329,11 @@ function bucle(_, frame, dtFijo) {
     if (largo) {
       largo.actualizar(dt, { ojo: cabeza, dir: dirOjo, luzPos: U.uLuzPos.value, luzDir: U.uLuzDir.value, cosLuz: Math.cos(0.38), carga: U.uCarga.value, t });
       if (largo.estado === 'asomando' && largo.umbral && largo.umbral.c.distanceTo(cabeza) < 2.5 && Math.floor(t * 1.2) !== Math.floor((t - dt) * 1.2)) vibrar('right', 0.35, 60);
+      if (FASE3) {
+        radio.peligro = largo.peligro;                     // la estática avisa
+        dinamo.gastoExtra = largo.enLuz ? 2 : 1;          // la linterna gasta el doble mientras le da
+        if (largo.latido && Math.floor(t * 1.1) !== Math.floor((t - dt) * 1.1)) { vibrar('left', 0.18, 50); vibrar('right', 0.18, 50); }
+      }
     }
     reparto.actualizar(cabeza, ojo, fase === 'noche' && t - tApagon > 0);
 
@@ -401,7 +415,12 @@ function crearSonidoYLargo() {
   sonido = new Sonido(cam);
   sonido.escena = scene;
   sonido.despertar().then(() => sonido.encenderZumbido());
-  largo = new Largo(scene, sonido, informe);
+  largo = FASE3 ? new LargoF3(scene, sonido, informe, cuerpoLargo) : new Largo(scene, sonido, informe);
+  if (FASE3) {
+    largo.alEmpujar = u => sal.romper?.(u);
+    largo.alGolpe = () => { vibrar('left', 0.6, 120); vibrar('right', 0.6, 120); };
+    cuerpoLargo.then(c => { if (!c) informe.log('ERROR: no se pudo cargar el modelo del Largo (assets/largo.bin)'); });
+  }
   largo.sellados = new Set(sal.sellados);
   largo.mapa = mapa; sonido.mapa = mapa;
   largo.ponerUmbrales(tiza.umbrales());
@@ -536,9 +555,12 @@ function entrarEscritorio() {
     if (e.code === 'KeyO') largo.forzarPasos(cabeza);
     if (e.code === 'KeyI') largo.seguir();
     if (e.code === 'KeyB') mostrarTodo();
+    if (FASE3 && e.code === 'KeyJ') { const l = ['dedos', 'cara', 'cuerpo', 'retirarse', 'quieto', 'ladear', 'empujar', 'caminar', 'dormido']; demoI = (demoI + 1) % l.length; largo.demo(l[demoI], cabeza); }
+    if (FASE3 && e.code === 'KeyK') largo.pararDemo();
   });
 }
 // En el ordenador la foto recién salida se coge con Q aunque cuelgue fuera de la vista
+let demoI = -1;
 function agarrarEscritorio(m) {
   if (!m.objeto && camaraF.expulsando?.listo) { const f = camaraF.expulsando.foto; if (manos.coger(m, f)) { informe.log('Coges la foto recién salida'); return; } }
   // soltar en el ordenador: lo que tienes va adonde miras (la ranura del fax, una pinza, la cubeta, la mesa)
@@ -594,7 +616,7 @@ function crearQSL() {
 
 // ---------- portada ----------
 function mostrarInforme() {
-  const txt = localStorage.getItem('huesped-f2-informe');
+  const txt = localStorage.getItem(CLAVE_INFORME);
   if (!txt) return;
   $('#informe').textContent = txt; $('#informe-caja').hidden = false;
 }

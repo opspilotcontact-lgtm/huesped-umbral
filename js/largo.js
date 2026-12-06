@@ -112,7 +112,7 @@ export class Largo {
   // Andar de donde esté hasta un umbral (o por una ruta dada), con pasos que se oyen.
   andar(ruta, destino, ojo, motivo) {
     this.rig.raiz.visible = false; this.figura.visible = false;
-    this.ruta = ruta; this.iRuta = 0; this.tPaso = 0; this.destino = destino; this.ojoAlLlegar = ojo;
+    this.ruta = ruta; this.iRuta = 0; this.tPaso = 0; this.avance = 0; this.destino = destino; this.ojoAlLlegar = ojo;
     this.estado = 'andando'; this.tEstado = 0;
     this.puertasOidas = new Set();
     this.informe.log(`Anda ${(longitud(ruta)).toFixed(1)} m (${motivo})`);
@@ -292,9 +292,9 @@ export class Largo {
       return;
     }
     // avanza a 0,7 m/s
-    const a = r[this.iRuta], b = r[this.iRuta + 1], tramo = a.distanceTo(b);
     this.avance = (this.avance || 0) + dt * 0.7;
-    while (this.avance > tramo && this.iRuta < r.length - 1) { this.avance -= tramo; this.iRuta++; }
+    // cada tramo con su largo (antes se usaba el del primero y en tramos cortos iba a saltos)
+    while (this.iRuta < r.length - 1) { const tramo = r[this.iRuta].distanceTo(r[this.iRuta + 1]); if (this.avance <= tramo) break; this.avance -= tramo; this.iRuta++; }
     const a2 = r[Math.min(this.iRuta, r.length - 1)], b2 = r[Math.min(this.iRuta + 1, r.length - 1)];
     this.pos.copy(a2).lerp(b2, Math.min(1, this.avance / Math.max(1e-3, a2.distanceTo(b2))));
     this.tPaso += dt;

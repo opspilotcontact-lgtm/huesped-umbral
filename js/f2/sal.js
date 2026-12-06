@@ -142,5 +142,17 @@ export class Sal {
     }
   }
 
+  // El Largo empuja: la sal salta. Quedan franjas sin cubrir y hay que reponerla.
+  romper(u) {
+    const f = this.franjas.get(u);
+    if (!f || !this.sellados.has(u)) return;
+    for (let k = 0; k < f.length; k++) if (Math.random() < 0.5) f[k] = 0;
+    f[Math.floor(Math.random() * 10)] = 0; f[Math.floor(Math.random() * 10)] = 0;
+    this.sellados.delete(u);
+    this.sonido?.sonar('sal', u.c.clone().setY(0.05), { vol: 1, alcance: 1.4 });
+    this.informe.log(`La sal de ${u.tipo} #${u.id} ha saltado: hay que reponerla`);
+    this.alRomper?.(u);
+  }
+
   texto() { return `Sal: ${Math.round(this.cantidad * 100)} % · sellados ${this.sellados.size}`; }
 }

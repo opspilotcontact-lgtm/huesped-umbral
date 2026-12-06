@@ -9,7 +9,7 @@ const DURA = 75;   // segundos de luz con la carga llena
 export class Dinamo {
   constructor({ linterna, manos, sonido, informe }) {
     this.linterna = linterna; this.manos = manos; this.sonido = sonido; this.informe = informe;
-    this.carga = 1; this.gasta = false; this.ultimaCarga = -99; this.girando = 0;
+    this.carga = 1; this.gasta = false; this.gastoExtra = 1; this.ultimaCarga = -99; this.girando = 0;
     this.luz = linterna.userData.luz;
     linterna.userData.nombre = 'linterna';
     this.colorLleno = new THREE.Color(0xffe6c4); this.colorBajo = new THREE.Color(0xd9a050);
@@ -46,7 +46,7 @@ export class Dinamo {
       this.carga = Math.min(1, this.carga + dt * 0.11 * this.girando);
       this.manivela.rotation.x -= dt * this.girando * Math.PI * 2;
       if (t - this.ultimaCarga > 2.5) { this.ultimaCarga = t; this.alOirse?.(this.linterna.getWorldPosition(new THREE.Vector3())); }
-    } else if (this.gasta) this.carga = Math.max(0, this.carga - dt / DURA);
+    } else if (this.gasta) this.carga = Math.max(0, this.carga - dt / DURA * this.gastoExtra);
     if (!this.ruido && this.girando > 0.05) this.ruido = this.sonido?.bucle('manivela', this.linterna, { alcance: 1.2 });
     this.ruido?.vol(Math.min(0.8, this.girando * 0.4));
     this.ruido?.tono(0.7 + this.girando * 0.3);

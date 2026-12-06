@@ -96,7 +96,7 @@ export class CamaraFisica {
     this.flashMesh.material.emissiveIntensity *= 0.8;
     // el flash recarga con su pitido
     if (this.carga < 1) {
-      if (!this.cargando && !this.expulsando) { this.cargando = true; this.sonido?.cargaFlash(this.grupo, CARGA); }
+      if (!this.cargando && !this.expulsando) { this.cargando = true; this.sonido?.cargaFlash(this.grupo, CARGA); this.alPitar?.(this.grupo.getWorldPosition(new THREE.Vector3())); }
       if (this.cargando) this.carga = Math.min(1, this.carga + dt / CARGA);
     }
     this.luzCarga.material.emissiveIntensity = this.carga >= 1 ? 1.5 : 0.1;
