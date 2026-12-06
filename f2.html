@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>El Huésped del Umbral · F2</title>
+<style>
+  :root{color-scheme:dark}
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:#0b0b0c;color:#e6e1d6;font:16px/1.5 system-ui,sans-serif}
+  #intro{position:fixed;inset:0;overflow:auto;padding:32px 20px;display:flex;justify-content:center;z-index:2;background:#0b0b0c}
+  #intro .col{max-width:640px;width:100%}
+  h1{font:400 34px/1.1 Georgia,serif;margin:0 0 6px}
+  h2{font:400 22px/1.2 Georgia,serif;margin:28px 0 8px}
+  p{margin:0 0 12px}
+  .mut{color:#9b968b}
+  ol{padding-left:20px;margin:0 0 12px}li{margin-bottom:6px}
+  button{font:inherit;min-height:48px;padding:10px 18px;border-radius:10px;border:1px solid #3a3833;background:#1a1918;color:#e6e1d6;cursor:pointer;margin:0 8px 8px 0}
+  button.pri{background:#b8312f;border-color:#b8312f;color:#fff}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  button:focus-visible{outline:2px solid #e0484e;outline-offset:2px}
+  #estado{font-size:14px}
+  pre{white-space:pre-wrap;background:#141312;border:1px solid #2a2926;border-radius:10px;padding:12px;font:13px/1.45 ui-monospace,monospace;max-height:320px;overflow:auto}
+  #ayuda-escritorio{position:fixed;left:12px;bottom:12px;font-size:13px;color:#9b968b;z-index:1;display:none;pointer-events:none}
+  canvas{display:block}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head>
+<body>
+<div id="intro"><div class="col">
+  <h1>El Huésped del Umbral</h1>
+  <p class="mut">F2 · Los objetos · realidad mixta en el navegador de las Quest</p>
+
+  <h2>Antes de empezar</h2>
+  <ol>
+    <li>Escanea las habitaciones y dibuja un límite que las abarque. Empieza junto a una mesa: ahí aparecen el walkie, el bote de sal y la tarjeta de Tomás.</li>
+    <li>Marca con tiza (gatillo izquierdo con la mano izquierda vacía) cada puerta, las ventanas y una cruz junto al grifo del baño o la cocina. Luego pulsa <b>X</b>.</li>
+  </ol>
+
+  <h2>Las manos</h2>
+  <ol>
+    <li><b>Grip:</b> coger lo que tocas. Grip otra vez: soltarlo (cae a la mesa o al suelo). La linterna empieza en tu mano derecha.</li>
+    <li><b>Gatillo:</b> usar lo que tienes (disparar la cámara).</li>
+    <li>Las teclas del fax y la llave del grifo se pulsan tocándolas con la punta del mando.</li>
+  </ol>
+
+  <h2>Revelar y enviar una foto</h2>
+  <ol>
+    <li>Busca la cámara de Pilar en la casa. Acércatela a la cara para mirar por el visor: la película ve lo que tus ojos no.</li>
+    <li>Espera el pitido de carga y dispara. La foto sale por delante: cógela con la otra mano.</li>
+    <li>En la cubeta del lavabo: toca la llave del grifo, llénala, ciérralo. Inclina el bote de sal encima. Suelta la foto en el agua.</li>
+    <li>Agarra el borde de la cubeta (grip mantenido) y mécela despacio, como una cuna. A lo bruto se derrama y la foto se mancha.</li>
+    <li>Sécala: sacúdela en la mano (rápido pero ruidoso) o cuélgala en una pinza de la cuerda del pasillo (60 s, en silencio).</li>
+    <li>En el fax: suéltala en la ranura de arriba, marca el número de la tarjeta de Tomás (la cifra que falta está en el cuaderno de Pilar) y pulsa <b>#</b>. El fax chilla y se oye en toda la casa.</li>
+  </ol>
+  <p class="mut">La linterna se apaga sola: agarra la manivela con la otra mano y gira. La sal también sella umbrales: una línea de pared a pared en el suelo de una puerta.</p>
+  <p class="mut">Qué se prueba: ¿revelar en la cubeta se siente físico y da miedo? ¿La foto y la hoja del fax se leen bien en la mano?</p>
+
+  <p>
+    <button class="pri" id="entrar" disabled>Entrar en realidad mixta</button>
+    <button id="escritorio">Probar en el ordenador</button>
+  </p>
+  <p id="estado" class="mut">Comprobando el navegador…</p>
+  <p class="mut"><a href="f1.html" style="color:#9b968b">Ir a la prueba F1</a> · <a href="./" style="color:#9b968b">F0</a></p>
+
+  <div id="informe-caja" hidden>
+    <h2>Informe de la última prueba</h2>
+    <p class="mut">Cópialo y pégamelo en el chat.</p>
+    <pre id="informe"></pre>
+    <button id="copiar">Copiar informe</button>
+  </div>
+</div></div>
+<div id="ayuda-escritorio">WASD andar · Q/E coger-soltar izq/der · clic/botón dcho: gatillo der/izq · V visor · R mecer (Mayús: bruto) · F sacudir · C manivela · T verter sal · Z tiza · M marcas · N noche · B ver objetos · cerca del fax: 0-9 * # · H panel</div>
+<script type="module" src="js/f2.js"></script>
+</body>
+</html>

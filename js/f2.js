@@ -1,0 +1,597 @@
+// F2 · Objetos definitivos. Todo se coge con la mano y se usa con el cuerpo:
+// la cámara se lleva a la cara para mirar por el visor, la foto se revela en la cubeta (agua del grifo + sal,
+// meciendo con ritmo), se seca sacudiéndola o en la cuerda del pasillo, y se envía por el fax marcando el
+// número de Tomás (la tarjeta QSL junto al walkie; la cifra que falta está en el cuaderno de Pilar).
+// La linterna se carga con la manivela; la sal sirve para revelar y para sellar umbrales.
+// Puerta de calidad: revelar en la cubeta se siente físico y da miedo, y la foto y el fax se leen bien en la mano.
+import * as THREE from 'three';
+import { U, crearCookie, crearEsferaVelo, actualizarLuz } from './velo.js';
+import { Casa, leerXR } from './planos.js';
+import { crearWalkie, animarWalkie, crearLinterna } from './walkie.js';
+import { Camara, luzEn } from './foto.js';
+import { Informe, Panel } from './hud.js';
+import { casaFalsa, marcasFalsas, fondoSimulado, Controles } from './escritorio.js';
+import { publicarHuecos } from './puertas.js';
+import { Tiza } from './tiza.js';
+import { Mapa } from './mapa.js';
+import { Sonido } from './sonido.js';
+import { Largo } from './largo.js';
+import { Reparto } from './reparto.js';
+import { Manos } from './manos.js';
+import { CamaraFisica } from './f2/camara.js';
+import { Cubeta } from './f2/cubeta.js';
+import { Sal } from './f2/sal.js';
+import { Fax } from './f2/fax.js';
+import { Cuerda } from './f2/cuerda.js';
+import { Dinamo } from './f2/dinamo.js';
+
+const $ = s => document.querySelector(s);
+const informe = new Informe('huesped-f2-informe', 'F2');
+const NIVELES = [0.6, 0.8, 0.88, 0.95];
+const TENUE = 0.42;
+const NUMERO_FAX = '957412368';           // en la QSL sale «957 41 2· 68»; la página 4 dice que es un 3
+let nivel = 2;
+U.uOscuridad.value = TENUE;
+const semilla = +(new URLSearchParams(location.search).get('semilla') || Math.floor(Math.random() * 1e6));
+
+// ---------- motor ----------
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.xr.enabled = true;
+renderer.xr.setReferenceSpaceType('local-floor');
+renderer.xr.setFoveation(1);
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+const cam = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.02, 60);
+scene.add(cam);
+scene.add(new THREE.HemisphereLight(0x8a96b0, 0x0a0806, 0.04));
+
+U.uCookie.value = crearCookie();
+const casa = new Casa(scene, { ocluir: true });
+const esfera = crearEsferaVelo(); esfera.userData.noEnFoto = true; scene.add(esfera);
+const linterna = crearLinterna(U.uCookie.value);
+const walkie = crearWalkie(); walkie.visible = false; scene.add(walkie);
+const camara = new Camara(renderer, scene, casa); camara.maxFotos = 6;
+const panel = new Panel();
+const tiza = new Tiza(scene, casa);
+const mapa = new Mapa();
+const reparto = new Reparto(scene, casa, mapa, informe, semilla);
+const manos = new Manos(scene, casa);
+let sonido = null, largo = null;
+
+// la cabeza (para el visor de la cámara): sigue a la cámara de la escena
+const cabezaObj = new THREE.Object3D(); cam.add(cabezaObj);
+
+// objetos de F2 (el sonido llega al entrar: se enchufa después)
+const sonidoProxy = new Proxy({}, { get: (_, k) => (sonido ? (typeof sonido[k] === 'function' ? sonido[k].bind(sonido) : sonido[k]) : (() => null)) });
+const camaraF = new CamaraFisica({ scene, manos, camara, sonido: sonidoProxy, informe, cabeza: cabezaObj });
+camaraF.grupo.userData.agarre.alturaApoyo = 0.05;
+const cubeta = new Cubeta(scene, manos, sonidoProxy, informe);
+const sal = new Sal(scene, manos, sonidoProxy, informe);
+sal.cubeta = cubeta;
+const fax = new Fax({ scene, manos, sonido: sonidoProxy, informe, numero: NUMERO_FAX });
+const cuerda = new Cuerda(manos, sonidoProxy, informe);
+const dinamo = new Dinamo({ linterna, manos, sonido: sonidoProxy, informe });
+reparto.fabricas = {
+  fax: () => fax.grupo,
+  cubeta: () => cubeta.grupo,
+  'cámara': () => camaraF.grupo,
+  'saco de sal': () => sal.modelarSaco(),
+  cuerda: (a, b) => cuerda.construir(a, b),
+};
+const qsl = crearQSL(); manos.registrar(qsl, { radio: 0.07, plano: true, pos: [0, 0.03, -0.09], rot: [-1.0, 0, 0] });
+
+// barra de tiza: en la mano izquierda cuando está vacía
+const barraTiza = new THREE.Mesh(new THREE.CylinderGeometry(0.0055, 0.006, 0.07, 10), new THREE.MeshStandardMaterial({ color: 0xf0ede4, roughness: 1 }));
+barraTiza.rotation.x = Math.PI / 2; barraTiza.position.set(0, -0.01, -0.07);
+barraTiza.userData.noEnFoto = true;
+const puntaTiza = new THREE.Object3D(); puntaTiza.position.set(0, -0.01, -0.108);
+
+addEventListener('resize', () => { cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+
+// ---------- estado ----------
+let modo = null, fase = 'tiza';
+let manoI = null, manoD = null;           // Mano (manos.js)
+let walkieColocado = false, tInicio = 0, tApagon = -1;
+const cabeza = new THREE.Vector3(), dirOjo = new THREE.Vector3(), inicio = new THREE.Vector3();
+let fps = 0, framesSeg = 0, tSeg = 0, tPanel = 0, fpsMin = 99;
+let versionMapa = '', salaActual = null, umbralesVersion = 0;
+const botonesPrevios = new Map();
+let gatilloIzq = false;
+const teclas = new Set();
+
+function nivelOscuridad(i) {
+  nivel = (i + NIVELES.length) % NIVELES.length;
+  if (fase === 'noche' && tApagon < 0) U.uOscuridad.value = NIVELES[nivel];
+  informe.log(`Oscuridad al ${Math.round(NIVELES[nivel] * 100)} %`);
+}
+
+function colocarWalkie(t) {
+  if (walkieColocado) return;
+  const mesa = casa.buscarMesa(cabeza);
+  if (mesa) {
+    walkie.position.copy(mesa.pos).add(new THREE.Vector3(0.05, 0.002, 0.03));
+    walkie.rotation.set(0, Math.random() * 0.8 - 0.4, 0);
+    walkie.visible = walkieColocado = true;
+    informe.log(`Walkie en la mesa (${mesa.pos.y.toFixed(2)} m): esta es la habitación del puesto`);
+  } else if (t - tInicio > 8) {
+    const f = dirOjo.clone(); f.y = 0; f.normalize();
+    walkie.position.copy(cabeza).addScaledVector(f, 1); walkie.position.y = 0;
+    walkie.visible = walkieColocado = true;
+    informe.log('Sin mesa: walkie en el suelo, a 1 m');
+  }
+  if (walkieColocado) {
+    inicio.copy(walkie.position);
+    // junto al walkie: el bote de sal y la tarjeta QSL de Tomás con su fax
+    const lado = new THREE.Vector3(Math.cos(walkie.rotation.y), 0, -Math.sin(walkie.rotation.y));
+    sal.bote.position.copy(walkie.position).addScaledVector(lado, -0.16); scene.add(sal.bote);
+    qsl.position.copy(walkie.position).addScaledVector(lado, 0.14).add(new THREE.Vector3(0, 0.001, 0.04));
+    qsl.rotation.set(-Math.PI / 2, 0, walkie.rotation.y + 0.2); scene.add(qsl);
+    hacerPapel(qsl.children[0]);
+  }
+}
+
+// ---------- umbrales y mapa ----------
+tiza.alUmbral = (u, viejo) => {
+  umbralesVersion++;
+  if (u) informe.log(`Tiza: ${u.texto()}${viejo ? ' (corrige la anterior)' : ''}`);
+  else if (viejo) informe.log(`Tiza: la marca de ${viejo.tipo} #${viejo.id} ya no se lee como umbral`);
+  const lista = tiza.umbrales();
+  publicarHuecos(lista);
+  largo?.ponerUmbrales(lista);
+  sal.ponerUmbrales(lista);
+};
+sal.alSellar = u => largo?.sellados.add(u);
+
+function rehacerMapa() {
+  const clave = casa.version + '/' + umbralesVersion + '/' + walkieColocado;
+  if (clave === versionMapa) return;
+  versionMapa = clave;
+  mapa.rehacer(casa.trozos.values(), tiza.umbrales(), walkieColocado ? inicio : cabeza);
+  if (sonido) sonido.mapa = mapa;
+  if (largo) largo.mapa = mapa;
+  informe.log(mapa.texto());
+}
+
+// ---------- la noche ----------
+function empezarNoche(t) {
+  if (fase === 'noche') return;
+  fase = 'noche';
+  rehacerMapa();
+  reparto.repartir(tiza.umbrales());
+  for (const o of reparto.objetos) prepararSuelto(o);
+  tApagon = t;
+  dinamo.gasta = true;
+  sonido?.apagarZumbido(1.6);
+  if (largo) { largo.auto = true; largo.tProximo = 10; }
+  informe.log(`Empieza la noche: apagón en 20 s. ${tiza.umbrales().length} umbrales marcados`);
+}
+
+// Lo pequeño del reparto se coge: las páginas del cuaderno se leen en la mano, los cargadores se meten en la cámara.
+function prepararSuelto(o) {
+  if (o.nombre.startsWith('página')) {
+    const hoja = o.obj.children[0];
+    hoja.rotation.set(0, 0, 0); hoja.position.set(0, 0, 0);
+    o.obj.rotation.x = -Math.PI / 2; o.obj.position.y += 0.002;
+    hacerPapel(hoja);
+    manos.registrar(o.obj, { radio: 0.09, plano: true, pos: [0, 0.03, -0.12], rot: [-0.9, 0, 0], alCoger: () => informe.log(`Coges la ${o.nombre}`) });
+  } else if (o.nombre === 'cargador') {
+    manos.registrar(o.obj, {
+      radio: 0.07, toque: true,
+      alCoger: () => {
+        camara.quedan += 10; o.obj.visible = false; manos.quitar(o.obj);
+        sonido?.sonar('pinza', o.obj.getWorldPosition(new THREE.Vector3()), { vol: 0.5, tono: 0.8 });
+        informe.log(`Cargador nuevo: ${camara.quedan} fotos`);
+      },
+    });
+  }
+}
+
+// Cada foto nueva se puede coger, meter en la cubeta, colgar o enviar.
+camaraF.alFoto = foto => {
+  manos.registrar(foto, {
+    radio: 0.07, plano: true, pos: [0, 0.035, -0.09], rot: [-1.05, 0, 0],
+    alCoger: () => { cubeta.sacar(foto); fax.sacar(foto); cuerda.descolgar(foto); },
+  });
+  foto.userData.alBorrar = () => manos.quitar(foto);
+};
+camara.antes = desde => largo?.antesFoto(desde);
+camara.despues = () => largo?.despuesFoto();
+camara.alDisparar = pos => { largo?.flash(pos); };
+fax.alEnviar = pos => largo?.oir(pos, 1, 'el fax', cabeza);
+fax.alRecibir = () => { vibrar('left', 0.3, 80); hacerPapel(fax.hojas.at(-1).malla); };
+dinamo.alOirse = pos => largo?.oir(pos, 0.3, 'la manivela', cabeza);
+
+// Papeles (hoja del fax, páginas, tarjeta): se leen con la misma luz que las fotos, la de la linterna.
+const papeles = new Set();
+function hacerPapel(malla) {
+  const m = malla.material;
+  m.emissive = new THREE.Color(0xffffff); m.emissiveMap = m.map; m.emissiveIntensity = 0; m.needsUpdate = true;
+  papeles.add(malla);
+}
+const _pp = new THREE.Vector3();
+function alumbrarPapeles() {
+  for (const p of papeles) {
+    if (!p.parent) { papeles.delete(p); continue; }
+    p.material.emissiveIntensity = Math.max(camara.luzMin * 0.6, Math.min(0.9, luzEn(p.getWorldPosition(_pp)) * 0.7));
+  }
+}
+
+// Secar sacudiendo: cambios de sentido rápidos con la foto en la mano
+const ruidoPapel = new Map();
+function secarEnMano(t, dt) {
+  for (const m of manos.manos) {
+    const f = m.objeto;
+    if (!f?.userData.esFoto) { ruidoPapel.get(m)?.vol(0); continue; }
+    const e = f.userData.estado, s = m.sacudida(t);
+    if (!ruidoPapel.has(m) && sonido) ruidoPapel.set(m, sonido.bucle('papel', m.ancla, { alcance: 0.5 }));
+    ruidoPapel.get(m)?.vol(s * 0.7);
+    if (s > 0.25 && e.mojada > 0) {
+      const antes = e.mojada;
+      e.mojada = Math.max(0, e.mojada - dt / 10 * 1.2 * s);
+      if (antes > 0 && e.mojada === 0) informe.log('Foto seca a fuerza de sacudirla');
+    } else if (e.mojada > 0 && !f.userData.enCubeta) e.mojada = Math.max(0, e.mojada - dt / 240);
+  }
+}
+
+function pintarPanel() {
+  const um = tiza.umbrales();
+  const cuenta = t => um.filter(u => u.tipo === t).length;
+  const enMano = m => m?.objeto ? (m.objeto.userData.nombre || (m.objeto.userData.esFoto ? 'foto' : 'algo')) : '—';
+  panel.pintar([
+    `F2 · ${fps} fps · ${fase === 'tiza' ? 'MARCA CON TIZA' : 'NOCHE'} · ${salaActual ? salaActual.rol : '?'}`,
+    `Puertas ${cuenta('puerta')} · ventanas ${cuenta('ventana')} · cruz ${cuenta('cruz') ? 'sí' : 'no'}`,
+    `Manos: izq ${enMano(manoI)} · der ${enMano(manoD)}`.slice(0, 44),
+    camaraF.texto(),
+    cubeta.texto().slice(0, 44),
+    `${sal.texto()} · ${dinamo.texto()}`.slice(0, 44),
+    fax.texto().slice(0, 44),
+    largo ? largo.texto().slice(0, 44) : 'Largo: —',
+    fase === 'tiza' ? 'X: empezar la noche' : `Oscuridad ${Math.round(U.uOscuridad.value * 100)} % (A)`,
+  ]);
+}
+
+// ---------- bucle ----------
+const reloj = new THREE.Clock();
+let controles = null;
+function bucle(_, frame, dtFijo) {
+  const dt = dtFijo ?? Math.min(reloj.getDelta(), 0.05);
+  if (dtFijo) reloj.elapsedTime += dtFijo;
+  const t = reloj.elapsedTime;
+  framesSeg++; if (t - tSeg >= 1) { fps = framesSeg; if (t > 5 && modo) fpsMin = Math.min(fpsMin, fps); framesSeg = 0; tSeg = t; }
+  const ojo = modo === 'xr' ? renderer.xr.getCamera() : cam;
+  if (modo === 'escritorio') { controles.actualizar(dt); gestosEscritorio(t, dt); }
+  ojo.getWorldPosition(cabeza);
+  ojo.getWorldDirection(dirOjo);
+  if (modo === 'xr') { cabezaObj.position.copy(cabeza); cabezaObj.quaternion.copy(ojo.quaternion); if (cabezaObj.parent !== scene) scene.add(cabezaObj); }
+
+  if (frame) { leerXR(frame, renderer.xr.getReferenceSpace(), casa); leerBotones(frame, t); }
+
+  if (modo) {
+    colocarWalkie(t);
+    // tiza: solo con la mano izquierda vacía (gafas) o con Z (ordenador)
+    let punta = null, pinta = false;
+    const tizaEnMano = !!(modo === 'xr' && manoI && !manoI.objeto);
+    barraTiza.visible = tizaEnMano;
+    if (tizaEnMano) { punta = puntaTiza.getWorldPosition(new THREE.Vector3()); pinta = gatilloIzq; }
+    if (modo === 'escritorio' && teclas.has('KeyZ')) { punta = puntoMirado(); pinta = !!punta; }
+    const pintando = tiza.actualizar(punta, pinta, t, dt, cabeza);
+    if (pintando) { sonido?.tiza(tiza.ultimoPunto, tiza.velocidad); vibrar('left', 0.12 + Math.min(0.3, tiza.velocidad * 0.4), 30); }
+    else sonido?.tizaCalla();
+
+    if (t - (rehacerMapa.t || 0) > 0.8) { rehacerMapa.t = t; rehacerMapa(); }
+    const s = mapa.listo ? mapa.salaEn(cabeza) : null;
+    if (s !== salaActual) { salaActual = s; if (s) { informe.log(`Entras en: ${s.rol} (${s.area.toFixed(1)} m²)`); sonido?.ponerEco(s.area); } }
+
+    if (tApagon >= 0) {
+      const k = Math.min(1, (t - tApagon) / 20);
+      U.uOscuridad.value = TENUE + (NIVELES[nivel] - TENUE) * k * k;
+      if (k >= 1) { tApagon = -1; informe.log('Apagón completo'); }
+    }
+
+    if (largo) {
+      largo.actualizar(dt, { ojo: cabeza, dir: dirOjo, luzPos: U.uLuzPos.value, luzDir: U.uLuzDir.value, cosLuz: Math.cos(0.38), carga: U.uCarga.value, t });
+      if (largo.estado === 'asomando' && largo.umbral && largo.umbral.c.distanceTo(cabeza) < 2.5 && Math.floor(t * 1.2) !== Math.floor((t - dt) * 1.2)) vibrar('right', 0.35, 60);
+    }
+    reparto.actualizar(cabeza, ojo, fase === 'noche' && t - tApagon > 0);
+
+    manos.actualizar(t, dt);
+    camaraF.actualizar(t, dt);
+    cubeta.actualizar(t, dt);
+    sal.actualizar(t, dt, p => manos.apoyo(p));
+    fax.actualizar(t, dt);
+    cuerda.actualizar(t, dt);
+    secarEnMano(t, dt);
+    alumbrarPapeles();
+  }
+
+  dinamo.actualizar(t, dt, { forzarGiro: teclas.has('KeyC') ? 1.6 : 0 });
+  actualizarLuz(linterna, ojo, t);
+  esfera.position.copy(cabeza);
+  animarWalkie(walkie, t);
+  camara.actualizar(t);
+  if (t - tPanel > 0.5 && panel.mesh.visible && modo) { pintarPanel(); tPanel = t; }
+  renderer.render(scene, cam);
+}
+renderer.setAnimationLoop(bucle);
+
+function vibrar(lado, fuerza, ms) {
+  const s = renderer.xr.getSession?.(); if (!s) return;
+  for (const src of s.inputSources) if (src.handedness === lado) src.gamepad?.hapticActuators?.[0]?.pulse?.(fuerza, ms);
+}
+
+const ray = new THREE.Raycaster();
+function puntoMirado() {
+  ray.set(cabeza, dirOjo); ray.far = 2.5;
+  const mallas = [];
+  for (const t of casa.trozos.values()) if (t.info.orientacion === 'vertical') mallas.push(t.grupo.userData.sombra);
+  const hit = ray.intersectObjects(mallas, false)[0];
+  return hit ? hit.point : null;
+}
+
+// ---------- gafas ----------
+// Grip: coger / soltar (pulsar otra vez suelta). Lo que se agarra sin moverlo (el borde de la cubeta,
+// la manivela) se suelta al dejar de apretar. Gatillo: usar lo que tienes; con la izquierda vacía, tiza.
+function leerBotones(frame, t) {
+  for (const src of frame.session.inputSources) {
+    const gp = src.gamepad; if (!gp) continue;
+    const prev = botonesPrevios.get(src) || [];
+    const pulsado = i => gp.buttons[i]?.pressed && !prev[i];
+    const soltado = i => !gp.buttons[i]?.pressed && prev[i];
+    const m = src.handedness === 'left' ? manoI : src.handedness === 'right' ? manoD : null;
+    if (m) {
+      if (pulsado(1)) agarrar(m);
+      if (soltado(1) && m.objeto?.userData.agarre.fijo) manos.soltar(m);
+      if (pulsado(0)) manos.usar(m, true, t);
+      if (soltado(0)) manos.usar(m, false, t);
+    }
+    if (src.handedness === 'left') {
+      gatilloIzq = !!gp.buttons[0]?.pressed;
+      if (pulsado(4)) fase === 'tiza' ? empezarNoche(t) : largo.forzarAsomo(cabeza, dirOjo); // X
+      if (pulsado(5)) largo.forzarPasos(cabeza);                                               // Y
+    }
+    if (src.handedness === 'right') {
+      if (pulsado(4)) nivelOscuridad(nivel + 1);                 // A
+      if (pulsado(5)) panel.mesh.visible = !panel.mesh.visible; // B
+    }
+    botonesPrevios.set(src, gp.buttons.map(b => b.pressed));
+  }
+}
+
+function agarrar(m, rayo = null) {
+  if (m.objeto) { const o = manos.soltar(m); if (o) informe.log(`Sueltas: ${o.userData.nombre || (o.userData.esFoto ? 'la foto' : 'algo')}`); return; }
+  const o = manos.cercano(m, rayo);
+  if (!o) return;
+  if (manos.coger(m, o)) {
+    informe.log(`Coges: ${o.userData.nombre || (o.userData.esFoto ? 'la foto' : o.userData.agarre.fijo ? 'el borde' : 'algo')}`);
+    vibrar(m.lado === 'izq' ? 'left' : 'right', 0.25, 40);
+  }
+}
+
+function crearSonidoYLargo() {
+  sonido = new Sonido(cam);
+  sonido.escena = scene;
+  sonido.despertar().then(() => sonido.encenderZumbido());
+  largo = new Largo(scene, sonido, informe);
+  largo.sellados = new Set(sal.sellados);
+  largo.mapa = mapa; sonido.mapa = mapa;
+  largo.ponerUmbrales(tiza.umbrales());
+  window.__f2.sonido = sonido; window.__f2.largo = largo;
+}
+
+// ---------- realidad mixta ----------
+async function entrarXR() {
+  const opciones = {
+    requiredFeatures: ['local-floor'],
+    optionalFeatures: ['plane-detection', 'mesh-detection', 'hit-test', 'anchors', 'hand-tracking', 'bounded-floor', 'unbounded'],
+  };
+  let session;
+  try { session = await navigator.xr.requestSession('immersive-ar', opciones); }
+  catch (e) { $('#estado').textContent = 'No se pudo abrir la realidad mixta: ' + e.message; informe.log('ERROR al abrir sesión: ' + e.message); return; }
+  modo = 'xr';
+  manos.pinchar = true;
+  crearSonidoYLargo();
+  informe.log('Sesión abierta. Funciones: ' + (session.enabledFeatures ? [...session.enabledFeatures].join(', ') : '?'));
+  session.addEventListener('end', () => { informe.log(`Sesión cerrada · fps mínimo ${fpsMin}`); mostrarInforme(); modo = null; $('#intro').style.display = ''; });
+  await renderer.xr.setSession(session);
+  $('#intro').style.display = 'none';
+  for (let i = 0; i < 2; i++) {
+    const grip = renderer.xr.getControllerGrip(i);
+    scene.add(grip);
+    grip.addEventListener('connected', e => {
+      if (e.data.handedness === 'right') {
+        manoD = manos.nueva('der', grip);
+        manos.coger(manoD, linterna);
+      } else {
+        manoI = manos.nueva('izq', grip);
+        grip.add(barraTiza, puntaTiza);
+        grip.add(panel.mesh); panel.mesh.position.set(0, 0.035, 0.06); panel.mesh.rotation.set(-1.2, 0, 0);
+      }
+    });
+  }
+  tInicio = reloj.elapsedTime;
+}
+
+// ---------- ordenador ----------
+// Dos manos fijas delante de la cámara. Q / E: coger o soltar con la izquierda / derecha lo que miras.
+// Clic izquierdo / derecho: gatillo de la mano derecha / izquierda. Teclas mantenidas para los gestos:
+// V visor · R mecer (Mayús+R a lo bruto) · F sacudir · C manivela · T inclinar el bote · Z tiza.
+const anclaI = new THREE.Object3D(), anclaD = new THREE.Object3D();
+const REPOSO_I = new THREE.Vector3(-0.17, -0.19, -0.36), REPOSO_D = new THREE.Vector3(0.17, -0.19, -0.36);
+function gestosEscritorio(t, dt) {
+  for (const [a, reposo] of [[anclaI, REPOSO_I], [anclaD, REPOSO_D]]) {
+    a.position.copy(reposo);
+    const m = a === anclaI ? manoI : manoD;
+    // sacudir: la mano que tiene una foto va y viene muy rápido
+    if (teclas.has('KeyF') && m.objeto?.userData.esFoto) a.position.x += Math.sin(t * 26) * 0.06;
+    // mecer: la mano que agarra el borde sube y baja
+    if (teclas.has('KeyR') && m.objeto === cubeta.borde) a.position.y += teclas.has('ShiftLeft') || teclas.has('ShiftRight') ? Math.sin(t * 2 * Math.PI * 2.2) * 0.07 : Math.sin(t * 2 * Math.PI * 0.8) * 0.03;
+    // manivela: la mano que agarra el asa da vueltas
+    if (teclas.has('KeyC') && m.objeto === dinamo.asa) { a.position.x += Math.cos(t * 9) * 0.03; a.position.y += Math.sin(t * 9) * 0.03; }
+    // verter sal: la mano va encima de lo que miras (la cubeta, el suelo de una puerta)
+    if (teclas.has('KeyT') && m.objeto === sal.bote) {
+      const hit = puntoSuelo();
+      if (hit) {
+        // que la boca del bote (no la mano) quede 20 cm encima de donde miras
+        const meta = hit.add(new THREE.Vector3(0, 0.2, 0));
+        a.updateMatrixWorld(true);
+        const boca = sal.boca.getWorldPosition(new THREE.Vector3()), mano = a.getWorldPosition(new THREE.Vector3());
+        a.position.copy(cam.worldToLocal(mano.add(meta.sub(boca))));
+      }
+    }
+    // cámara a la cara con V
+    if (teclas.has('KeyV') && m.objeto === camaraF.grupo) a.position.set(-0.045, -0.035, -0.12);
+  }
+  camaraF.forzarVisor = false;
+  // inclinar el bote de sal
+  if (sal.bote.userData.agarre.cogido) sal.bote.rotation.z += ((teclas.has('KeyT') ? -2.3 : 0) - sal.bote.rotation.z) * Math.min(1, dt * 5);
+}
+// Lo que miras hacia abajo: la superficie (mesa, lavabo, suelo) que corta la vista, a menos de 2 m
+function puntoSuelo() {
+  for (let d = 0.2; d < 2; d += 0.02) {
+    const p = cabeza.clone().addScaledVector(dirOjo, d);
+    if (cubeta.contiene(p, 0.06) || p.y <= manos.apoyo(p) + 0.005) {
+      // cerca de la cubeta, apunta a su centro (en el ordenador no hay muñeca para afinar)
+      const c = cubeta.grupo.getWorldPosition(new THREE.Vector3());
+      if (cubeta.grupo.parent && Math.hypot(p.x - c.x, p.z - c.z) < 0.35 && Math.abs(p.y - c.y) < 0.2) return c.setY(c.y + 0.03);
+      return p;
+    }
+  }
+  return null;
+}
+function rayoVista() { return new THREE.Ray(cabeza.clone(), dirOjo.clone()); }
+function cercaDelFax() { return fax.grupo.visible && fax.grupo.parent && fax.grupo.getWorldPosition(new THREE.Vector3()).distanceTo(cabeza) < 1.9; }
+
+function entrarEscritorio() {
+  modo = 'escritorio';
+  $('#intro').style.display = 'none';
+  $('#ayuda-escritorio').style.display = 'block';
+  scene.background = new THREE.Color(0x000000);
+  const trozos = casaFalsa();
+  trozos.forEach((t, i) => casa.actualizar('falso' + i, t, 0));
+  scene.add(fondoSimulado(trozos));
+  controles = new Controles(cam, renderer.domElement);
+  cam.add(anclaI, anclaD);
+  manoI = manos.nueva('izq', anclaI); manoD = manos.nueva('der', anclaD);
+  manos.coger(manoD, linterna);
+  camara.luzMin = 0.7;
+  cam.add(panel.mesh); panel.mesh.position.set(0.17, 0.1, -0.3); panel.mesh.visible = true;
+  tInicio = reloj.elapsedTime;
+  crearSonidoYLargo();
+  informe.log('Modo ordenador: casa falsa (puesto, pasillo, baño y la del fax)');
+  const dom = renderer.domElement;
+  dom.addEventListener('contextmenu', e => e.preventDefault());
+  dom.addEventListener('mousedown', e => {
+    sonido.despertar();
+    if (document.pointerLockElement !== dom) { dom.requestPointerLock(); return; }
+    const t = reloj.elapsedTime;
+    if (e.button === 0) manos.usar(manoD, true, t);
+    if (e.button === 2) manos.usar(manoI, true, t);
+  });
+  addEventListener('mouseup', e => { const t = reloj.elapsedTime; if (e.button === 0) manos.usar(manoD, false, t); if (e.button === 2) manos.usar(manoI, false, t); });
+  addEventListener('keyup', e => teclas.delete(e.code));
+  addEventListener('keydown', e => {
+    if (e.repeat) return;
+    teclas.add(e.code);
+    const t = reloj.elapsedTime;
+    // cerca del fax, los números marcan
+    const k = e.key;
+    if (cercaDelFax() && /^[0-9*#]$/.test(k)) { fax.pulsar(k); return; }
+    if (/^Digit[1-4]$/.test(e.code)) nivelOscuridad(+e.code.slice(5) - 1);
+    if (e.code === 'KeyQ') agarrarEscritorio(manoI);
+    if (e.code === 'KeyE') agarrarEscritorio(manoD);
+    if (e.code === 'KeyH') panel.mesh.visible = !panel.mesh.visible;
+    if (e.code === 'KeyM') { tiza.trazarAuto(marcasFalsas()); informe.log('Marcas automáticas de la casa falsa'); }
+    if (e.code === 'KeyN') empezarNoche(t);
+    if (e.code === 'KeyP') largo.forzarAsomo(cabeza, dirOjo);
+    if (e.code === 'KeyO') largo.forzarPasos(cabeza);
+    if (e.code === 'KeyI') largo.seguir();
+    if (e.code === 'KeyB') mostrarTodo();
+  });
+}
+// En el ordenador la foto recién salida se coge con Q aunque cuelgue fuera de la vista
+function agarrarEscritorio(m) {
+  if (!m.objeto && camaraF.expulsando?.listo) { const f = camaraF.expulsando.foto; if (manos.coger(m, f)) { informe.log('Coges la foto recién salida'); return; } }
+  // soltar en el ordenador: lo que tienes va adonde miras (la ranura del fax, una pinza, la cubeta, la mesa)
+  if (m.objeto && !m.objeto.userData.agarre.fijo) {
+    const o = m.objeto, r = rayoVista();
+    const anclas = [fax.ranura, ...cuerda.pinzas.map(z => z.obj)].filter(x => x.parent && visibleDe(x));
+    let destino = null, dm = 0.14;
+    for (const x of anclas) {
+      const q = x.getWorldPosition(new THREE.Vector3()), a = q.clone().sub(r.origin).dot(r.direction);
+      if (a < 0 || a > 1.8) continue;
+      const d = r.distanceToPoint(q);
+      if (d < dm) { dm = d; destino = q; }
+    }
+    if (!destino) {
+      const h = puntoSuelo();
+      if (h) destino = h.add(new THREE.Vector3(0, 0.06, 0));
+      // en la cubeta solo caben fotos: lo demás se deja en el borde del lavabo, hacia ti
+      if (h && !o.userData.esFoto && cubeta.contiene(h, 0.1)) destino.add(cabeza.clone().sub(h).setY(0).normalize().multiplyScalar(0.22));
+    }
+    if (destino) { o.updateMatrixWorld(); o.parent.worldToLocal(destino); o.position.copy(destino); }
+  }
+  agarrar(m, rayoVista());
+}
+function visibleDe(o) { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; }
+function mostrarTodo() {
+  for (const o of reparto.objetos) { o.obj.visible = true; o.aparecido = true; }
+  informe.log('Depuración: todos los objetos a la vista');
+}
+
+// ---------- tarjeta QSL ----------
+function crearQSL() {
+  const c = document.createElement('canvas'); c.width = 560; c.height = 360;
+  const x = c.getContext('2d');
+  x.fillStyle = '#efe6cf'; x.fillRect(0, 0, 560, 360);
+  x.fillStyle = '#8f2a20'; x.fillRect(0, 0, 560, 74);
+  x.fillStyle = '#efe6cf'; x.font = 'bold 46px Georgia, serif'; x.fillText('EA7 · LECHUZA', 24, 52);
+  x.fillStyle = '#2a2622'; x.font = '22px Georgia, serif';
+  x.fillText('Harinera Santa Rosa · Córdoba', 24, 112);
+  x.fillText('27.065 MHz · canal 7 · QSL confirmado', 24, 146);
+  x.font = 'bold 34px monospace'; x.fillText('FAX  957 41 2', 24, 222);
+  const ancho = x.measureText('FAX  957 41 2').width;
+  x.fillStyle = 'rgba(90,70,40,0.55)'; x.beginPath(); x.ellipse(24 + ancho + 13, 210, 16, 20, 0.3, 0, 7); x.fill(); // la cifra borrada por una mancha
+  x.fillStyle = '#2a2622'; x.fillText(' 68', 24 + ancho + 22, 222);
+  x.font = 'italic 26px "Segoe Script", "Bradley Hand", cursive';
+  x.fillText('Si ves algo, mándamelo. —T.', 24, 300);
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(0.14, 0.09), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9, side: THREE.DoubleSide }));
+  const g = new THREE.Group(); g.add(m);
+  m.castShadow = true;
+  g.userData.nombre = 'tarjeta QSL';
+  return g;
+}
+
+// ---------- portada ----------
+function mostrarInforme() {
+  const txt = localStorage.getItem('huesped-f2-informe');
+  if (!txt) return;
+  $('#informe').textContent = txt; $('#informe-caja').hidden = false;
+}
+$('#copiar').addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText($('#informe').textContent); $('#copiar').textContent = 'Copiado'; }
+  catch (e) { const r = document.createRange(); r.selectNodeContents($('#informe')); getSelection().removeAllRanges(); getSelection().addRange(r); }
+});
+$('#escritorio').addEventListener('click', entrarEscritorio);
+$('#entrar').addEventListener('click', entrarXR);
+mostrarInforme();
+(async () => {
+  const ok = navigator.xr && await navigator.xr.isSessionSupported('immersive-ar').catch(() => false);
+  $('#entrar').disabled = !ok;
+  $('#estado').textContent = ok ? 'Listo. Ponte las gafas y entra.' : 'Este navegador no abre realidad mixta. Usa el de las Quest, o prueba en el ordenador.';
+})();
+window.__f2 = {
+  scene, casa, camara, camaraF, cubeta, sal, fax, cuerda, dinamo, manos, U, informe, renderer, tiza, mapa, reparto, teclas,
+  get cabeza() { return cabeza; }, get manoI() { return manoI; }, get manoD() { return manoD; },
+  avanzar: (seg, paso = 1 / 30) => { for (let k = 0; k < seg / paso; k++) bucle(0, null, paso); },
+  empezarNoche: () => empezarNoche(reloj.elapsedTime), mostrarTodo, agarrar: (lado, obj) => manos.coger(lado === 'izq' ? manoI : manoD, obj),
+  soltar: lado => manos.soltar(lado === 'izq' ? manoI : manoD), soltarMirando: lado => agarrarEscritorio(lado === 'izq' ? manoI : manoD), usar: (lado, on = true) => manos.usar(lado === 'izq' ? manoI : manoD, on, reloj.elapsedTime),
+};
+Object.defineProperty(window.__f2, 'controles', { get: () => controles });

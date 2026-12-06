@@ -133,6 +133,24 @@ export class Largo {
     }
   }
 
+  // Oye un ruido (el chillido del fax, la carraca de la dinamo, un chapoteo): va al umbral más cercano a ese ruido.
+  // Los umbrales sellados con sal no los cruza ni se asoma por ellos.
+  oir(pos, fuerza, que, ojo) {
+    if (!this.auto || !this.mapa?.listo || !this.umbrales.length) return;
+    if (this.estado === 'asomando' || this.estado === 'andando' || this.estado === 'siguiendo') return;
+    if (Math.random() > fuerza) return;
+    const libres = this.umbrales.filter(u => !this.sellados?.has(u) && u.tipo !== 'cruz');
+    if (!libres.length) { this.informe.log(`El Largo oye ${que}, pero todos los umbrales están sellados`); return; }
+    let u = libres[0], dm = Infinity;
+    for (const v of libres) { const d = v.c.distanceTo(pos); if (d < dm) { dm = d; u = v; } }
+    if (u === this.umbral && this.estado === 'dormido') { this.asomarse(u, ojo, `oye ${que}`); return; }
+    const desde = this.umbral ? this.umbral.pie() : this.pos.clone();
+    const meta = u.pie().addScaledVector(u.n, -u.lado(ojo) * 0.45);
+    const ruta = this.mapa.ruta(desde, meta);
+    if (!ruta?.length) return;
+    this.andar(ruta, u, ojo, `oye ${que} y va a ${u.tipo} #${u.id}`);
+  }
+
   forzarAsomo(ojo, dir) {
     const u = this.umbralMasVisible(ojo, dir);
     if (!u) { this.informe.log('Asomo pedido, pero no hay puertas ni ventanas marcadas'); return; }
@@ -330,7 +348,7 @@ export class Largo {
   pensar(j) {
     if (this.tEstado < this.tProximo || !this.umbrales.length || !this.mapa?.listo) return;
     const mia = this.mapa.salaEn(j.ojo);
-    const candidatos = this.umbrales.filter(u => u !== this.umbral);
+    const candidatos = this.umbrales.filter(u => u !== this.umbral && !this.sellados?.has(u));
     if (!candidatos.length) { this.tEstado = 0; return; }
     // prefiere las puertas de tu sala: lo que da miedo es tenerlo al otro lado
     const tuyos = candidatos.filter(u => mia && u.salas?.includes(mia) && u.tipo === 'puerta');

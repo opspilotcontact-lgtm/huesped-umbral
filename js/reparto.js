@@ -7,7 +7,7 @@ const PAGINAS = [
   'Agua y sal. Sin sal no sale. Mecer despacio, como una cuna.',
   'Los ojos: cerrados, duerme. Abiertos, mira. Si mira, no pases.',
   'Los dedos son lo que le falta. Con cuatro, no apartes la vista.',
-  'La mano dice adónde va. T. tiene el plano.',
+  'La mano dice adónde va. T. tiene el plano. Su fax: el número que no se lee es un 3.',
   'Cuando está al otro lado de la puerta, oye respirar. Aguanta el aire.',
   'El espejo no se mira. Lo que hay en el agua, tampoco.',
 ];
@@ -18,9 +18,10 @@ export class Reparto {
     this.semilla = semilla; this.azar = mulberry32(semilla);
     this.objetos = []; this.raiz = new THREE.Group(); scene.add(this.raiz);
     this.hecho = false;
+    this.fabricas = {}; // F2: objetos definitivos por nombre (si no hay, el provisional)
   }
 
-  limpiar() { this.raiz.clear(); this.objetos = []; this.hecho = false; this.azar = mulberry32(this.semilla); }
+  limpiar() { this.raiz.clear(); this.objetos = []; this.usados = []; this.hecho = false; this.azar = mulberry32(this.semilla); }
 
   // umbrales: los de la tiza; inicio: el puesto
   repartir(umbrales) {
@@ -34,15 +35,15 @@ export class Reparto {
     // el fax: en la pared más alejada de la entrada de su sala
     const salaFax = m.fax;
     const sFax = this.sitioLejos(salaFax);
-    if (sFax) { this.poner(crearFax(), sFax, salaFax, 'fax', { pared: true, fijo: true }); log.push(`fax → ${salaFax.rol}`); }
+    if (sFax) { this.poner(this.fabricas.fax?.() || crearFax(), sFax, salaFax, 'fax', { pared: true, fijo: true }); log.push(`fax → ${salaFax.rol}`); }
 
     // la cubeta: junto a la cruz, sobre el lavabo si hay plano cerca
     const cruz = umbrales.find(u => u.tipo === 'cruz');
     if (cruz) {
       const sobre = this.superficieCerca(cruz.c, 0.9);
-      const p = sobre ? sobre.clone() : cruz.c.clone().addScaledVector(cruz.n, 0.28).setY(0);
+      const p = sobre ? sobre.clone().addScaledVector(new THREE.Vector3(cruz.n.x, 0, cruz.n.z).normalize(), 0.16) : cruz.c.clone().addScaledVector(cruz.n, 0.28).setY(0);
       if (!sobre) p.y = 0;
-      this.poner(crearCubeta(), p, m.agua, 'cubeta', { fijo: true, mirar: cruz.n });
+      this.poner(this.fabricas.cubeta?.() || crearCubeta(), p, m.agua, 'cubeta', { fijo: true, mirar: cruz.n });
       log.push(`cubeta → ${sobre ? 'sobre el lavabo' : 'en el suelo, bajo la cruz'}`);
     } else log.push('cubeta → falta la cruz del grifo');
 
@@ -53,8 +54,8 @@ export class Reparto {
 
     // lo repartido: nunca dos veces seguidas en la misma sala, la cámara nunca en el puesto
     const sueltos = [
-      ['cámara', crearCaja(0.13, 0.09, 0.1, 0x2a2826, 'CÁMARA'), s => s !== m.puesto],
-      ['saco de sal', crearCaja(0.26, 0.34, 0.12, 0xcfc6b4, 'SAL GORDA 3 kg'), s => true],
+      ['cámara', this.fabricas['cámara']?.() || crearCaja(0.13, 0.09, 0.1, 0x2a2826, 'CÁMARA'), s => s !== m.puesto],
+      ['saco de sal', this.fabricas['saco de sal']?.() || crearCaja(0.26, 0.34, 0.12, 0xcfc6b4, 'SAL GORDA 3 kg'), s => true],
       ['cargador', crearCaja(0.1, 0.02, 0.1, 0x3a3226, 'CARGADOR 10'), s => s !== m.puesto],
       ['cargador', crearCaja(0.1, 0.02, 0.1, 0x3a3226, 'CARGADOR 10'), s => true],
       ['pilas', crearCaja(0.07, 0.065, 0.025, 0x7a2a1f, 'PETACA 4,5 V'), s => s !== m.puesto],
@@ -66,7 +67,7 @@ export class Reparto {
     for (const [nombre, obj, vale] of sueltos) {
       const posibles = pool.filter(s => vale(s) && (pool.length < 2 || s !== ultima));
       const sala = posibles.length ? posibles[Math.floor(this.azar() * posibles.length)] : pool[0];
-      const sitio = this.superficieEn(sala) || this.sitioPared(sala);
+      const sitio = (nombre === 'saco de sal' ? null : this.superficieEn(sala)) || this.sitioPared(sala);
       if (!sitio) continue;
       this.poner(obj, sitio, sala, nombre, { pared: !sitio.sobreMueble });
       ultima = sala;
@@ -84,6 +85,7 @@ export class Reparto {
       if (w) { obj.position.copy(w.punto).addScaledVector(w.n, (obj.userData.fondo || 0.1) / 2 + 0.03); obj.position.y = p.y; obj.rotation.y = Math.atan2(w.n.x, w.n.z); }
     } else if (mirar) obj.rotation.y = Math.atan2(mirar.x, mirar.z);
     else obj.rotation.y = this.azar() * Math.PI * 2;
+    obj.position.y += obj.userData.agarre?.alturaApoyo || 0;
     obj.visible = false;
     obj.traverse(o => { o.castShadow = true; o.receiveShadow = true; });
     this.raiz.add(obj);
@@ -111,8 +113,10 @@ export class Reparto {
     return mejor;
   }
   sitioPared(sala) {
-    const c = this.mapa.sitios(sala, { min: 2, max: 3 });
-    return c.length ? c[Math.floor(this.azar() * c.length)] : sala.centro.clone();
+    const c = this.mapa.sitios(sala, { min: 2, max: 3 }).filter(q => !this.usados.some(u => u.distanceTo(q) < 0.3));
+    const q = c.length ? c[Math.floor(this.azar() * c.length)].clone() : sala.centro.clone().add(new THREE.Vector3((this.azar() - 0.5) * 0.5, 0, (this.azar() - 0.5) * 0.5));
+    this.usados.push(q);
+    return q;
   }
   // un mueble (mesa, cómoda, sofá) de esa sala
   superficieEn(sala) {
@@ -123,6 +127,7 @@ export class Reparto {
       if (i.tipo !== 'plano' || i.orientacion !== 'horizontal') continue;
       const p = new THREE.Vector3().setFromMatrixPosition(i.matriz);
       if (p.y < 0.3 || p.y > 1.3 || this.mapa.salaEn(p) !== sala) continue;
+      if (this.objetos.some(o => o.fijo && o.obj.position.distanceTo(p) < 0.7)) continue; // el lavabo es de la cubeta
       opciones.push(p);
     }
     if (!opciones.length) return null;
@@ -160,6 +165,8 @@ export class Reparto {
     const a = extremo(1), b = extremo(-1);
     if (!a || !b) return null;
     a.y = b.y = 1.9;
+    const hecha = this.fabricas.cuerda?.(a, b);
+    if (hecha) { this.poner(hecha, new THREE.Vector3(), sala, 'cuerda', { fijo: true }); hecha.rotation.set(0, 0, 0); hecha.position.set(0, 0, 0); return true; }
     const pts = []; for (let i = 0; i <= 24; i++) { const t = i / 24; const q = a.clone().lerp(b, t); q.y -= Math.sin(Math.PI * t) * 0.07; pts.push(q); }
     const g = new THREE.Group();
     const tubo = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 40, 0.0028, 5), new THREE.MeshStandardMaterial({ color: 0xbdb5a3, roughness: 0.9 }));

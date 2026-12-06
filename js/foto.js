@@ -6,7 +6,8 @@ import { U } from './velo.js';
 const LADO = 512, REVELADO = 20;
 
 const FRAG_PELICULA = /* glsl */`
-uniform sampler2D uImg; uniform float uRev; uniform float uSemilla; uniform float uLuz;
+uniform sampler2D uImg; uniform sampler2D uImgSal; uniform float uRev; uniform float uSemilla; uniform float uLuz;
+uniform float uSal; uniform float uManchas; uniform float uMojada; uniform float uDosCapas;
 varying vec2 vUv;
 float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233)) + uSemilla) * 43758.5453); }
 float ruido(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
@@ -18,6 +19,18 @@ void main(){
   vec3 c = texture2D(uImg, uv).rgb * 0.4
          + (texture2D(uImg, uv+vec2(px.x,0.)).rgb + texture2D(uImg, uv-vec2(px.x,0.)).rgb
          +  texture2D(uImg, uv+vec2(0.,px.y)).rgb + texture2D(uImg, uv-vec2(0.,px.y)).rgb) * 0.15;
+  // segunda capa: lo que solo saca el agua con sal. Sube despacio y las manchas de mecer a lo bruto se la comen
+  if (uDosCapas > 0.5) {
+    vec3 cs = texture2D(uImgSal, uv).rgb * 0.4
+           + (texture2D(uImgSal, uv+vec2(px.x,0.)).rgb + texture2D(uImgSal, uv-vec2(px.x,0.)).rgb
+           +  texture2D(uImgSal, uv+vec2(0.,px.y)).rgb + texture2D(uImgSal, uv-vec2(0.,px.y)).rgb) * 0.15;
+    float nm = ruido(uv * 5.0 + uSemilla) * 0.7 + ruido(uv * 13.0) * 0.3;
+    float mancha = 1.0 - clamp(uManchas * 1.6, 0.0, 1.0) * (1.0 - smoothstep(0.3, 0.55, nm));
+    float sube = smoothstep(0.0, 1.0, uSal) * mancha;
+    c = mix(c, cs, sube);
+    // donde hay mancha, la emulsión se corre: más clara y con borde
+    c = mix(c, vec3(0.62, 0.58, 0.5), (1.0 - mancha) * uManchas * 0.55);
+  }
   // respuesta de película instantánea: negros lavados, altas quemadas, dominante cian-verde en sombras
   float l = dot(c, vec3(0.299,0.587,0.114));
   c = mix(vec3(l), c, 0.72);
@@ -38,7 +51,10 @@ void main(){
   float color = smoothstep(0.45, 1.0, uRev);
   vec3 gris = vec3(dot(c, vec3(0.333)));
   vec3 img = mix(gris * vec3(0.9,0.85,0.75), c, color);
-  gl_FragColor = vec4(mix(base, img, forma) * uLuz, 1.0);
+  vec3 fin = mix(base, img, forma);
+  // mojada: más oscura y con un brillo que se mueve
+  fin = mix(fin, fin * 0.82 + vec3(0.05) * smoothstep(0.6, 1.0, sin((uv.x + uv.y) * 9.0 + uSemilla)), uMojada);
+  gl_FragColor = vec4(fin * uLuz, 1.0);
   #include <colorspace_fragment>
 }`;
 
@@ -53,53 +69,70 @@ export class Camara {
     this.fotos = [];
     this.flashHasta = 0;
     this.quedan = 10;
+    this.maxFotos = 4;
     this.luzMin = 0; // luz mínima de la foto; en el ordenador se sube porque no hay mano que la ilumine
   }
 
-  // origen: Object3D con la pose del mando (mira hacia -Z)
-  disparar(origen, t) {
-    if (this.quedan <= 0) return null;
-    this.quedan--;
+  // Dibuja lo que ve el objetivo en rt. conLargo: lo que solo ve la película (el Largo dormido) sale o no.
+  renderVista(rt, origen, { conLargo = true, flash = 3.2 } = {}) {
     origen.updateMatrixWorld();
     origen.getWorldPosition(this.cam.position);
     origen.getWorldQuaternion(this.cam.quaternion);
     this.cam.updateMatrixWorld();
-
-    const rt = new THREE.WebGLRenderTarget(LADO, LADO, { colorSpace: THREE.SRGBColorSpace }); // sin MSAA: con isXRRenderTarget sale vacío
-    rt.isXRRenderTarget = true; // evita compilar otra variante de cada shader (tirón en Quest)
     const r = this.renderer, xrOn = r.xr.enabled, fondo = this.scene.background;
-    const ocultos = [];
-    const solo = []; // lo que solo ve la película (el Largo dormido en su umbral)
+    const ocultos = [], solo = [];
     this.scene.traverse(o => {
       if (o.userData.noEnFoto && o.visible) { o.visible = false; ocultos.push(o); }
-      else if (o.userData.soloEnFoto && !o.visible) { o.visible = true; solo.push(o); }
+      else if (conLargo && o.userData.soloEnFoto && !o.visible) { o.visible = true; solo.push(o); }
     });
-    this.antes?.(this.cam.position);
+    if (conLargo) this.antes?.(this.cam.position);
     this.casa.modoFoto(true);
-    this.flash.intensity = 3.2;
+    this.flash.intensity = flash;
     this.scene.background = new THREE.Color(0x000000);
     r.xr.enabled = false;
+    const previo = r.getRenderTarget(), sombras = r.shadowMap.autoUpdate;
+    r.shadowMap.autoUpdate = false; // la sombra de la linterna ya está hecha en este fotograma: no se repite
     r.setRenderTarget(rt);
     r.render(this.scene, this.cam);
-    r.setRenderTarget(null);
+    r.setRenderTarget(previo);
+    r.shadowMap.autoUpdate = sombras;
     r.xr.enabled = xrOn;
     this.scene.background = fondo;
     this.flash.intensity = 0;
     this.casa.modoFoto(false);
-    this.despues?.();
+    if (conLargo) this.despues?.();
     ocultos.forEach(o => (o.visible = true));
     solo.forEach(o => (o.visible = false));
-    this.alDisparar?.(this.cam.position.clone(), solo.length > 0);
+    return solo.length > 0;
+  }
+
+  // origen: Object3D con la pose del mando o del objetivo (mira hacia -Z).
+  // dosCapas: la foto sale con tu habitación normal y el Largo solo aparece al revelarla en agua con sal (F2).
+  disparar(origen, t, { dosCapas = false } = {}) {
+    if (this.quedan <= 0) return null;
+    this.quedan--;
+    const nuevoRT = () => { const rt = new THREE.WebGLRenderTarget(LADO, LADO, { colorSpace: THREE.SRGBColorSpace }); rt.isXRRenderTarget = true; return rt; }; // sin MSAA: con isXRRenderTarget sale vacío
+    const rt = nuevoRT();
+    let rtSal = null, conLargo;
+    if (dosCapas) {
+      this.renderVista(rt, origen, { conLargo: false });
+      rtSal = nuevoRT();
+      conLargo = this.renderVista(rtSal, origen, { conLargo: true });
+    } else conLargo = this.renderVista(rt, origen, { conLargo: true });
+    this.alDisparar?.(this.cam.position.clone(), conLargo);
 
     // el flash también ilumina la casa real un instante
     U.uFlashPos.value.copy(this.cam.position);
     this.flashHasta = t + 0.09;
 
-    const foto = crearPolaroid(rt.texture);
-    foto.userData.rt = rt;
+    const foto = crearPolaroid(rt.texture, rtSal?.texture);
+    foto.userData.rt = rt; foto.userData.rtSal = rtSal;
     foto.userData.t0 = t;
+    foto.userData.conLargo = conLargo;
+    foto.userData.dosCapas = dosCapas;
+    foto.userData.estado = { sal: 0, manchas: 0, mojada: 0 };
     this.fotos.push(foto);
-    if (this.fotos.length > 4) { const vieja = this.fotos.shift(); vieja.removeFromParent(); vieja.userData.rt.dispose(); }
+    if (this.fotos.length > this.maxFotos) { const vieja = this.fotos.shift(); vieja.removeFromParent(); vieja.userData.rt.dispose(); vieja.userData.rtSal?.dispose(); vieja.userData.alBorrar?.(); }
     return foto;
   }
 
@@ -109,13 +142,15 @@ export class Camara {
       const u = f.userData.img.material.uniforms;
       u.uRev.value = Math.min(1, (t - f.userData.t0) / REVELADO);
       u.uLuz.value = Math.max(this.luzMin, luzEn(f.getWorldPosition(_p)));
+      const e = f.userData.estado;
+      if (e) { u.uSal.value = e.sal; u.uManchas.value = e.manchas; u.uMojada.value = Math.min(1, e.mojada); }
     }
   }
 }
 
 // La foto no brilla sola: se ve si le da la linterna (misma cuenta que el velo).
 const _p = new THREE.Vector3(), _l = new THREE.Vector3();
-function luzEn(p) {
+export function luzEn(p) {
   _l.subVectors(p, U.uLuzPos.value);
   const d = _l.length(); _l.divideScalar(Math.max(d, 1e-4));
   const c = _l.dot(U.uLuzDir.value);
@@ -125,12 +160,16 @@ function luzEn(p) {
 }
 
 // Polaroid: marco blanco 88×107 mm, imagen 79×79 mm.
-function crearPolaroid(tex) {
+function crearPolaroid(tex, texSal = null) {
   const g = new THREE.Group();
   const marco = new THREE.Mesh(new THREE.BoxGeometry(0.088, 0.107, 0.0012), new THREE.MeshStandardMaterial({ color: 0xece8de, roughness: 0.75 }));
   marco.castShadow = true;
   const img = new THREE.Mesh(new THREE.PlaneGeometry(0.079, 0.079), new THREE.ShaderMaterial({
-    uniforms: { uImg: { value: tex }, uRev: { value: 0 }, uLuz: { value: 1 }, uSemilla: { value: Math.random() * 100 } },
+    uniforms: {
+      uImg: { value: tex }, uImgSal: { value: texSal || tex }, uDosCapas: { value: texSal ? 1 : 0 },
+      uRev: { value: 0 }, uLuz: { value: 1 }, uSemilla: { value: Math.random() * 100 },
+      uSal: { value: 0 }, uManchas: { value: 0 }, uMojada: { value: 0 },
+    },
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
     fragmentShader: FRAG_PELICULA,
   }));

@@ -44,6 +44,30 @@ Página `f1.html` (enlace desde la portada de F0). Qué hace:
 
 Puerta de F1: un asomo convincente en tu puerta y pasos creíbles al otro lado de una pared. El informe se guarda en `huesped-f1-informe`.
 
+## F2 · Los objetos (hecha en el ordenador, falta probar en las gafas)
+
+Página `f2.html`. Todo se coge con la mano y se usa con el cuerpo.
+
+- **Manos** (`js/manos.js`): grip coge lo que tocas y, pulsando otra vez, lo suelta. Al soltarlo cae a la mesa, al lavabo o al suelo, o se queda en su sitio especial (la cubeta, una pinza, la ranura del fax). El borde de la cubeta y la manivela se agarran mientras aprietas. Las teclas del fax y la llave del grifo se pulsan tocándolas con la punta. Cada mano guarda su último segundo de recorrido para leer sacudidas y giros.
+- **Cámara** (`js/f2/camara.js`): pegada a la cara abre el visor, en negativo naranja; la película ve al Largo dormido. El flash tarda 4 s en cargar y pita mientras tanto. Al disparar, la foto sale por la ranura de delante y hay que tirar de ella.
+- **Foto de dos capas** (`js/foto.js`): la habitación normal se revela sola en 20 s. El Largo (`uImgSal`) solo sube en agua con sal, y las manchas de mecer a lo bruto se lo comen. Cada foto guarda `estado = { sal, manchas, mojada }`.
+- **Cubeta** (`js/f2/cubeta.js`): grifo que se abre tocando la llave y rebosa si te pasas. Agua con ondas y brillo de la linterna. Sin sal no sube nada. Meciendo con ritmo (0,3-1,8 Hz) se revela en unos 20 s; sin mecer, muy despacio; a lo bruto, se derrama y mancha.
+- **Sal** (`js/f2/sal.js`): un solo bote para revelar y para sellar. Los granos caen de verdad: en la cubeta la salan; en el suelo de una puerta, 8 de 10 franjas cubiertas sellan el umbral y el Largo ya no lo usa. La ventanita del bote enseña lo que queda, y el saco de sal gorda lo rellena.
+- **Cuerda** (`js/f2/cuerda.js`): cinco pinzas. Colgada, la foto se seca en 60 s sin ruido; sacudiéndola en la mano tarda 10 s y suena a papel.
+- **Fax** (`js/f2/fax.js`): teclado con tonos DTMF, pantalla LCD y foto en la ranura de arriba. El número está en la tarjeta QSL de Tomás junto al walkie, `957 41 2· 68`, y la página 4 del cuaderno dice que la cifra borrada es un 3. `#` llama y vuelve a marcar el último. Al conectar chilla 15 s y el Largo lo oye. Una foto mojada atasca el fax hasta que la sacas; si la sacas a mitad de envío, se corta. Tomás contesta según la foto (en blanco, manchada, con el Largo o limpia) en una hoja térmica que se imprime y se arranca.
+- **Linterna de dinamo** (`js/f2/dinamo.js`): la carga dura 75 s desde la noche. Cuando baja, la luz amarillea y parpadea. Se carga agarrando la manivela con la otra mano y girando; la carraca se oye y a veces atrae al Largo (`largo.oir`).
+- **Papeles** (páginas, QSL y hoja del fax): se iluminan con la misma cuenta que las fotos (`luzEn`), así se leen si la linterna apunta hacia ellos.
+- En el ordenador:
+  - Q/E cogen o sueltan con la mano izquierda o derecha lo que miras, y lo sueltan donde miras.
+  - Clic izquierdo y derecho son los gatillos.
+  - Teclas mantenidas: V visor, R mecer (Mayús: a lo bruto), F sacudir, C manivela, T verter sal, Z tiza.
+  - Cerca del fax, 0-9, * y # marcan. B enseña todos los objetos.
+  - `__f2` tiene `avanzar`, `agarrar`, `soltar`, `soltarMirando` y `usar` para pruebas automáticas.
+
+Puerta de F2: revelar en la cubeta se siente físico y da miedo, y la foto y el fax se leen bien en la mano. El informe se guarda en `huesped-f2-informe`.
+
+Pendiente (F2b): pilas del walkie, rollo de papel del fax y cuaderno de Pilar como libreta que se hojea.
+
 ## Probar
 
 - En el PC: `python servir_lan.py --local` → http://127.0.0.1:18765 → «Probar en el ordenador».
@@ -66,6 +90,9 @@ Puerta de F1: un asomo convincente en tu puerta y pasos creíbles al otro lado d
 - `ShadowMaterial` con `depthWrite` tapaba el velo en bordes y dinteles: va sin escribir profundidad.
 - Pestaña en segundo plano: Chrome frena el bucle, no es un fallo.
 - Cadenas GLSL con saltos de línea: escribirlas con plantillas de texto (backticks). Un salto de línea dentro de comillas simples rompe el módulo entero.
+- `visible = undefined` se pinta (three solo oculta con `false`): forzar booleanos con `!!`.
+- `python -m http.server` deja que Chrome cachee los módulos: al probar cambios, servir con `Cache-Control: no-store` o cambiar de puerto.
+- El fax y todo lo temporizado usan el reloj del juego, no `setTimeout`: así `avanzar()` lo prueba entero.
 - Distancias de la rejilla en Float64: con Float32 el redondeo vuelve a encolar celdas y la cola se desborda (salas «inalcanzables»).
 
 ## Regla

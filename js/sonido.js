@@ -54,6 +54,46 @@ export class Sonido {
     return { audio: s, paredes };
   }
 
+  // Sonido en bucle pegado a un objeto: devuelve { vol(v), tono(r), parar() }
+  bucle(tipo, obj, { alcance = 0.8 } = {}) {
+    if (!this.b[tipo] || this.ctx.state !== 'running') return { vol() {}, tono() {}, parar() {} };
+    const s = new THREE.PositionalAudio(this.listener);
+    s.setBuffer(Array.isArray(this.b[tipo]) ? this.b[tipo][0] : this.b[tipo]);
+    s.setLoop(true); s.setRefDistance(alcance); s.setVolume(0);
+    s.panner.panningModel = 'HRTF';
+    obj.add(s); s.play();
+    const ctx = this.ctx;
+    return {
+      vol(v) { s.gain.gain.setTargetAtTime(v, ctx.currentTime, 0.04); },
+      tono(r) { s.setPlaybackRate(r); },
+      parar() { try { s.stop(); } catch (e) { /* ya parado */ } s.removeFromParent(); },
+    };
+  }
+
+  // Tonos del teclado (DTMF) en la posición del fax
+  dtmf(tecla, pos) {
+    const F = { 1: [697, 1209], 2: [697, 1336], 3: [697, 1477], 4: [770, 1209], 5: [770, 1336], 6: [770, 1477], 7: [852, 1209], 8: [852, 1336], 9: [852, 1477], '*': [941, 1209], 0: [941, 1336], '#': [941, 1477] }[tecla];
+    if (!F || this.ctx.state !== 'running') return;
+    const sr = this.ctx.sampleRate, n = Math.floor(0.16 * sr), b = this.ctx.createBuffer(1, n, sr), d = b.getChannelData(0);
+    for (let i = 0; i < n; i++) { const t = i / sr; d[i] = (Math.sin(2 * Math.PI * F[0] * t) + Math.sin(2 * Math.PI * F[1] * t)) * 0.3 * Math.min(1, (n - i) / 200); }
+    this.b._dtmf = b;
+    this.sonar('_dtmf', pos, { vol: 0.6, alcance: 0.6, variante: false });
+  }
+
+  // Pitido de carga del flash: sube de tono durante «seg» segundos
+  cargaFlash(obj, seg = 4) {
+    if (this.ctx.state !== 'running') return;
+    const o = this.ctx.createOscillator(), g = this.ctx.createGain(), t = this.ctx.currentTime;
+    o.type = 'sine'; o.frequency.setValueAtTime(2200, t); o.frequency.exponentialRampToValueAtTime(7800, t + seg);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.05, t + 0.2); g.gain.setValueAtTime(0.05, t + seg - 0.05); g.gain.linearRampToValueAtTime(0.0, t + seg + 0.3);
+    const s = new THREE.PositionalAudio(this.listener);
+    s.setRefDistance(0.5); s.panner.panningModel = 'HRTF';
+    o.connect(g); s.setNodeSource(g);
+    obj.add(s);
+    o.start(t); o.stop(t + seg + 0.4);
+    o.onended = () => s.removeFromParent();
+  }
+
   oido() { return this.listener.getWorldPosition(new THREE.Vector3()); }
 
   // Eco según el área de la habitación donde estás (baño pequeño, pasillo, salón).
@@ -191,6 +231,101 @@ export class Sonido {
         const grano = Math.random() < 0.03 ? 2.2 : 1;
         d[i] = (bp(r, 3400, 1.1) * 0.8 + bp2(r, 6800, 2) * 0.4) * grano * (0.8 + 0.2 * Math.sin(t * 90));
       }
+    });
+    // ---------- objetos (F2) ----------
+    // Disparo: clic del obturador y golpe del flash
+    this.b.disparo = buf(0.5, (d, n) => {
+      const lp = paso_bajo(), bp = banda();
+      for (let i = 0; i < n; i++) {
+        const t = i / sr, r = Math.random() * 2 - 1;
+        d[i] = bp(r, 3800, 2) * Math.exp(-t * 180) * 1.5 + lp(r, 900) * Math.exp(-Math.abs(t - 0.03) * 60) * 0.9 + Math.sin(2 * Math.PI * 140 * t) * Math.exp(-t * 25) * 0.4;
+      }
+    });
+    // Motor que escupe la foto
+    this.b.motor = buf(1.3, (d, n) => {
+      const bp = banda();
+      for (let i = 0; i < n; i++) {
+        const t = i / sr, env = Math.min(1, t * 20) * Math.min(1, (1.3 - t) * 10);
+        const saw = ((t * 118) % 1) * 2 - 1;
+        d[i] = (bp(saw, 900, 1.5) * 0.7 + (Math.random() * 2 - 1) * 0.12) * env * (0.85 + 0.15 * Math.sin(t * 40));
+      }
+    });
+    // Grifo: chorro (bucle)
+    this.b.grifo = buf(2.0, (d, n) => {
+      const bp = banda(), bp2 = banda();
+      for (let i = 0; i < n; i++) { const r = Math.random() * 2 - 1; d[i] = bp(r, 1700, 0.6) * 0.6 + bp2(r, 420, 0.8) * 0.5 + (Math.random() < 0.002 ? (Math.random() - 0.5) * 3 : 0); }
+    });
+    // Chapoteo al mecer de más
+    this.b.chapoteo = [0, 1, 2].map(v => buf(0.7, (d, n) => {
+      const bp = banda(); let burb = 0;
+      for (let i = 0; i < n; i++) {
+        const t = i / sr, r = Math.random() * 2 - 1;
+        if (Math.random() < 0.0008) burb = 1;
+        burb *= 0.997;
+        d[i] = bp(r, 900 + v * 300, 0.7) * Math.exp(-t * 7) + Math.sin(2 * Math.PI * (700 + 900 * burb) * t) * burb * 0.3;
+      }
+    }));
+    // Agua que se mece (suave, bucle)
+    this.b.mecer = buf(1.6, (d, n) => {
+      const bp = banda();
+      for (let i = 0; i < n; i++) { const t = i / sr; d[i] = bp(Math.random() * 2 - 1, 600, 0.5) * (0.4 + 0.6 * Math.pow(Math.sin(Math.PI * t / 1.6), 2)); }
+    });
+    // Sal cayendo
+    this.b.sal = buf(1.0, (d, n) => {
+      for (let i = 0; i < n; i++) d[i] = Math.random() < 0.06 ? (Math.random() * 2 - 1) * (0.4 + Math.random()) : 0;
+      const bp = banda(); for (let i = 0; i < n; i++) d[i] = bp(d[i], 5200, 1.2);
+    });
+    // Papel sacudido (bucle de aleteo)
+    this.b.papel = buf(0.6, (d, n) => {
+      const bp = banda();
+      for (let i = 0; i < n; i++) { const t = i / sr; d[i] = bp(Math.random() * 2 - 1, 2400, 0.7) * Math.pow(Math.abs(Math.sin(t * Math.PI * 10)), 6); }
+    });
+    // Pinza de madera
+    this.b.pinza = buf(0.25, (d, n) => {
+      const r1 = resonador(sr, 1900, 0.992), r2 = resonador(sr, 3100, 0.99);
+      for (let i = 0; i < n; i++) { const x = i < 30 ? Math.random() * 2 - 1 : 0; d[i] = r1(x) + r2(x) * 0.6; }
+    });
+    // Golpe de objeto al caer
+    this.b.caida = buf(0.3, (d, n) => {
+      const lp = paso_bajo();
+      for (let i = 0; i < n; i++) { const t = i / sr; d[i] = lp(Math.random() * 2 - 1, 700) * Math.exp(-t * 35) + Math.sin(2 * Math.PI * 190 * t) * Math.exp(-t * 30) * 0.4; }
+    });
+    // Fax: el chillido de conexión (tonos de llamada, CED, preámbulo V.21 y ruido de datos)
+    this.b.fax = buf(9.0, (d, n) => {
+      const bp = banda();
+      for (let i = 0; i < n; i++) {
+        const t = i / sr; let x = 0;
+        if (t < 2.6) x = Math.sin(2 * Math.PI * 2100 * t) * (t > 0.3 ? 0.5 : 0);                       // CED
+        else if (t < 4.2) x = Math.sin(2 * Math.PI * ((Math.floor(t * 300) % 2) ? 1650 : 1850) * t) * 0.5; // V.21
+        else if (t < 5.0) x = 0;
+        else x = bp(Math.random() * 2 - 1, 1800, 0.4) * 1.2 + Math.sin(2 * Math.PI * 1700 * t + Math.sin(t * 900) * 3) * 0.3; // datos
+        d[i] = x;
+      }
+    });
+    // Timbre de llamada europeo (425 Hz, 1,5 s)
+    this.b.tono = buf(1.6, (d, n) => { for (let i = 0; i < n; i++) { const t = i / sr; d[i] = t < 1.5 ? Math.sin(2 * Math.PI * 425 * t) * 0.5 : 0; } });
+    // Número equivocado: tres tonos que suben
+    this.b.error = buf(1.2, (d, n) => { for (let i = 0; i < n; i++) { const t = i / sr, k = Math.floor(t / 0.33); d[i] = k < 3 ? Math.sin(2 * Math.PI * [950, 1400, 1800][k] * t) * 0.5 : 0; } });
+    // Impresora térmica: rasgueo línea a línea (bucle)
+    this.b.imprime = buf(1.0, (d, n) => {
+      const bp = banda();
+      for (let i = 0; i < n; i++) { const t = i / sr; d[i] = bp(Math.random() * 2 - 1, 3000, 1) * (((t * 24) % 1) < 0.55 ? 1 : 0.15) + Math.sin(2 * Math.PI * 95 * t) * 0.15; }
+    });
+    // Atasco: engranaje que patina
+    this.b.atasco = buf(1.5, (d, n) => {
+      const lp = paso_bajo();
+      for (let i = 0; i < n; i++) { const t = i / sr, saw = ((t * (60 + 20 * Math.sin(t * 13))) % 1) * 2 - 1; d[i] = lp(saw + (Math.random() - 0.5) * 0.6, 1200) * Math.min(1, (1.5 - t) * 4); }
+    });
+    // Manivela de la dinamo: carraca (bucle)
+    this.b.manivela = buf(0.5, (d, n) => {
+      const r1 = resonador(sr, 2600, 0.985), bp = banda();
+      let fase = 0;
+      for (let i = 0; i < n; i++) { fase += 46 / sr; let x = 0; if (fase >= 1) { fase -= 1; x = 1; } d[i] = r1(x) * 0.8 + bp(Math.random() * 2 - 1, 320, 1) * 0.35; }
+    });
+    // Papel que se arranca contra el borde dentado
+    this.b.rasga = buf(0.45, (d, n) => {
+      const bp = banda();
+      for (let i = 0; i < n; i++) { const t = i / sr; d[i] = bp(Math.random() * 2 - 1, 3500, 0.8) * (Math.random() < 0.3 ? 1.4 : 0.5) * Math.min(1, t * 30) * Math.exp(-t * 4); }
     });
     // Estática corta (para cuando algo se acerca a la radio; se usa más en F2).
     this.b.estatica = buf(0.8, (d, n) => { for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (Math.random() < 0.01 ? 2 : 0.5); });
