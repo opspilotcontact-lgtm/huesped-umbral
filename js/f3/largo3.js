@@ -491,6 +491,8 @@ export class LargoF3 extends Largo {
     this.rig.raiz.visible = true;
     this.informe.log(`Demo: ${nombre} en ${u.tipo} #${u.id}`);
   }
+  // Final de línea abierta: de pie, quieto, a un metro de ti, mirándote
+  plantarse(pos) { this.auto = false; this.demoModo = 'plantado'; this.tDemo = 0; this.plantado = pos.clone(); this.rig.raiz.visible = true; this.informe.log('El Largo entra y se queda de pie, quieto'); }
   pararDemo() { this.demoModo = null; this.rig.raiz.visible = false; this.estado = 'fuera'; this.informe.log('Demo parada'); }
 
   actualizarDemo(dt, j) {
@@ -509,6 +511,13 @@ export class LargoF3 extends Largo {
       case 'ladear': t.asomo({ dedos: 1, cara: 1, cuerpo: 0 }, { t: this.reloj, mirado: 1, ladeo: Math.sin(this.tDemo * 0.8), ojo }); break;
       case 'cuerpo': t.asomo({ dedos: 1, cara: 1, cuerpo: k }, { t: this.reloj, mirado: 0, ojo }); break;
       case 'dormido': t.dormido({ t: this.reloj, ojo, ojosAbiertos: true }); break;
+      case 'plantado': {
+        const pos = this.plantado, rumbo = Math.atan2(ojo.x - pos.x, ojo.z - pos.z);
+        this.marco.matrix.identity(); this.marco.matrixWorldNeedsUpdate = true; this.marco.updateMatrixWorld(true);
+        t.caminar(pos, rumbo, 0, 0);
+        t.c.mirarA(ojo, 1, 0);
+        break;
+      }
       case 'caminar': {
         // de un lado al otro por delante del umbral, al otro lado
         const u = this.umbral, x = u.x.clone(), z = u.n.clone().multiplyScalar(-u.lado(ojo));

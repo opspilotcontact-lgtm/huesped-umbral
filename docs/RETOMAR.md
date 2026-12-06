@@ -90,6 +90,19 @@ Página `f3.html`: la misma noche que F2 (usa `js/f2.js` con `data-fase="3"`) pe
 
 Puerta de F3: tres personas lo prueban y pasan miedo sin un solo susto barato. El informe se guarda en `huesped-f3-informe`.
 
+## F4 · Historia, voces y radio (hecha en el ordenador, falta probar en las gafas y grabar la voz)
+
+Página `f4.html`: la misma noche (`js/f2.js` con `data-fase="4"`), con el Largo de F3 y el guion entero del doc (pestaña «Guion»).
+
+- **Guion como datos** (`js/f4/guion.js`): cada frase con código, quién (T, I, F, U, C), canal y cuándo; variantes por habitación y por hora; textos de FX1, FX3, FX4, FX5 y la hoja húmeda.
+- **Voz** (`js/f4/voces.js` + `estudio.html`): las tomas se graban en el estudio del navegador (IndexedDB «huesped-voces»), se oyen «por la radio» y se exportan con un `indice.json`. El juego busca primero en IndexedDB y luego en `voces/` (solo lo que liste `voces/indice.json`, para no sembrar 404). **Sin grabación, suena un murmullo de radio con subtítulo**: el juego se puede jugar entero sin voz.
+- **Emisora** (`js/f4/emisora.js`): canales 1-40 en el altavoz del walkie (HRTF). Cadena 300-3.000 Hz con saturación y estática. T lleva chasquidos y el tictac del reloj; I es un montaje de trozos de Tomás con eco; F dice «cambio», pero sin reloj y sin chasquido final; U es tu indicativo (lo primero que dices, grabado 3 s). Pulsar para hablar: con micro detecta voz; sin micro, más de 0,5 s cuenta como hablar. Pulsaciones cortas son clics (1 sí, 2 no, 3 repite). Hablar alto sin pulsar lo oye el Largo (T41).
+- **Director** (`js/f4/historia.js`): fases espera → contacto → indicativo → tiza → apagón → rastro → (pila en el min 17) → caída (min 20) → cierre → amanecer o línea abierta. Todo va por eventos del juego con tiempos de respaldo. El cierre sigue el orden del FX4 (ventanas, puertas de la más lejana a la tuya, espejo); sellar fuera de orden hace que la sal salte (T33). Contestar 3 veces a la voz falsa (hablar o hacer clic en menos de 12 s tras una frase F) da línea abierta.
+- **Imágenes**: foto de Pilar (cocina, con la mano al revelarla), FX2 (tu foto tramada con círculo y palabra), FL1/FL2 (render desde tu umbral, tú de espaldas, la mano en el hombro) y el cabo suelto. Todo se dibuja en lienzos; las fotos se leen del render target con `readRenderTargetPixels`.
+- **Mandos**: con el walkie en la mano, el stick cambia de canal y apretar el stick lo apaga o enciende. En el ordenador: Q coge el walkie, el botón derecho habla, coma y punto cambian de canal, X apaga, U fuerza voz. `__f2.historia.saltar('caida')` salta a contacto, tiza, apagon, rastro, pila, caida, cierre, amanecer o linea.
+
+Puerta de F4: una partida de 30 min sin atascos, y nadie nota la voz falsa la primera vez pero duda a la tercera. El informe se guarda en `huesped-f4-informe`.
+
 ## Probar
 
 - En el PC: `python servir_lan.py --local` → http://127.0.0.1:18765 → «Probar en el ordenador».
@@ -118,6 +131,8 @@ Puerta de F3: tres personas lo prueban y pasan miedo sin un solo susto barato. E
 - Objetos planos al caer: el giro sobre el suelo se calcula en orden YXZ; con XYZ, un papel girado quedaba inclinado.
 - Las posturas base del Largo nunca se devuelven tal cual: `mezclar` siempre copia. Si no, sumar la respiración cada fotograma las va doblando (la espalda acabó a 11 radianes).
 - Al andar, cada tramo de la ruta usa su propio largo y `avance` vuelve a 0 en cada ruta. Antes iba a saltos por tramos cortos.
+- `avanzar()` es síncrono: lo que carga con promesas (las voces) no arranca hasta soltar el hilo. Para probar la historia, avanzar a trocitos con una espera entre medias.
+- Al editar desde Python, los archivos tienen CRLF: un `'\n'` mal escapado acaba como salto de línea real dentro de comillas y rompe el módulo (le pasó al fax).
 - Distancias de la rejilla en Float64: con Float32 el redondeo vuelve a encolar celdas y la cola se desborda (salas «inalcanzables»).
 
 ## Regla

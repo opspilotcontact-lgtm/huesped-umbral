@@ -74,7 +74,8 @@ export class Sal {
   }
 
   ponerUmbrales(lista) {
-    this.umbrales = lista.filter(u => u.tipo === 'puerta');
+    // F4: también ventanas y espejo (la sal se pone en el suelo, debajo, a lo ancho)
+    this.umbrales = lista.filter(u => (this.tipos || ['puerta']).includes(u.tipo) && u.x && u.n && u.ancho > 0);
     for (const u of this.umbrales) if (!this.franjas.has(u)) this.franjas.set(u, new Array(10).fill(0));
   }
 

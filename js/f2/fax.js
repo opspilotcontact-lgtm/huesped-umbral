@@ -132,6 +132,7 @@ export class Fax {
       this.pantalla('CONECTADO', 'HARINERA');
       this.sonido?.sonar('fax', pos, { vol: 1.0, alcance: 2.2, variante: false });
       this.alEnviar?.(pos);   // el chillido se oye en toda la casa
+      this.alConectar?.(!!this.doc);
       this.informe.log('Fax: conectado con la harinera. Chilla 15 s');
       if (!this.doc) { this.luego(4, () => { this.pantalla('SIN DOCUMENTO'); this.ocupado = false; }); return; }
       this.estado = 'ENVIANDO'; this.tEnvio = this.t;
@@ -165,7 +166,9 @@ export class Fax {
         this.manos.caer(foto); this.scene.attach(foto);
         this.pantalla('ENVIADO', 'OK');
         this.informe.log(`Fax enviado · ${foto.userData.conLargo ? 'con el Largo' : 'sin el Largo'} · sal ${Math.round(foto.userData.estado.sal * 100)} % · manchas ${Math.round(foto.userData.estado.manchas * 100)} %`);
-        this.luego(14, () => this.recibir(respuesta(foto)));
+        this.alEnviado?.(foto);
+        const r = this.respuestaDe ? this.respuestaDe(foto) : respuesta(foto);
+        if (r) this.luego(14, () => this.recibir(r));
       }
     }
     // hoja que se imprime
@@ -189,13 +192,15 @@ export class Fax {
     else this.pantalla('PAPEL OK');
   }
 
-  // Tomás contesta: hoja de papel térmico, tramada, con su letra
-  recibir(texto) {
+  // Tomás contesta: hoja de papel térmico, tramada, con su letra. contenido: texto, o { texto, imagen (canvas), cabecera }
+  recibir(contenido) {
+    const texto = typeof contenido === 'string' ? contenido : contenido.texto || '';
     if (this.papel <= 0) {
-      this.pendiente = texto;
+      this.pendiente = contenido;
       this.pantalla('SIN PAPEL', 'MENSAJE EN MEMORIA');
       this.sonido?.sonar('error', this.grupo.getWorldPosition(new THREE.Vector3()).setY(0.2), { vol: 0.5, variante: false });
       this.informe.log('Fax: llega una respuesta pero no queda papel. Busca el rollo');
+      this.alSinPapel?.();
       return;
     }
     this.papel--;
@@ -204,7 +209,7 @@ export class Fax {
     this.luego(1.8, () => this.sonido?.sonar('tono', pos, { vol: 0.5, tono: 1.3, variante: false }));
     this.luego(3.8, () => {
       this.pantalla('RECIBIENDO', 'LECHUZA');
-      const hoja = crearHoja(texto);
+      const hoja = crearHoja(contenido);
       const pivote = new THREE.Group(); pivote.position.copy(this.salidaHoja.position); pivote.rotation.x = -0.35;
       this.grupo.add(pivote);
       pivote.add(hoja.malla);
@@ -222,11 +227,12 @@ export class Fax {
           this.sonido?.sonar('rasga', hoja.malla.getWorldPosition(new THREE.Vector3()), { vol: 0.6 });
           h.ruido?.parar();
           this.informe.log('Arrancas la hoja del fax');
+          this.alArrancar?.(h);
         },
         plano: true,
       });
-      this.informe.log(`Fax recibido: «${texto}»`);
-      this.alRecibir?.(texto);
+      this.informe.log(`Fax recibido: «${texto || 'una imagen'}»`);
+      this.alRecibir?.(texto, h);
     });
   }
 
@@ -244,17 +250,22 @@ function respuesta(foto) {
   return 'Umbral: recibida. Ese marco está limpio. Pero no te fíes: cambia de sitio. Sigue buscando la cámara en las otras habitaciones. T.';
 }
 
-function crearHoja(texto) {
+function crearHoja(contenido) {
+  const texto = typeof contenido === 'string' ? contenido : contenido.texto || '';
+  const imagen = typeof contenido === 'string' ? null : contenido.imagen, cabecera = typeof contenido === 'string' || contenido.cabecera !== false;
   const W = 512, H = 720, c = document.createElement('canvas'); c.width = W; c.height = H;
   const x = c.getContext('2d');
   x.fillStyle = '#ece9e0'; x.fillRect(0, 0, W, H);
   x.fillStyle = '#1a1a1a'; x.font = '18px monospace';
-  x.fillText('14-11-86 03:12  DE: HARINERA STA. ROSA', 16, 30);
-  x.fillText('PAG. 01', 420, 30);
+  if (cabecera) { x.fillText('14-11-86 03:12  DE: HARINERA STA. ROSA', 16, 30); x.fillText('PAG. 01', 420, 30); }
+  let y = 110;
+  if (imagen) { const a = Math.min((W - 40) / imagen.width, 440 / imagen.height); x.drawImage(imagen, (W - imagen.width * a) / 2, cabecera ? 50 : 30, imagen.width * a, imagen.height * a); y = (cabecera ? 50 : 30) + imagen.height * a + 50; }
   x.font = 'italic 34px "Segoe Script", "Bradley Hand", cursive';
-  const pal = texto.split(' '); let l = '', y = 110;
-  for (const p of pal) { if (x.measureText(l + p).width > W - 60) { x.fillText(l, 30, y); y += 48; l = ''; } l += p + ' '; }
-  x.fillText(l, 30, y);
+  for (const parrafo of texto.split('\n')) {
+    const pal = parrafo.split(' '); let l = '';
+    for (const p of pal) { if (x.measureText(l + p).width > W - 60) { x.fillText(l, 30, y); y += 44; l = ''; } l += p + ' '; }
+    x.fillText(l, 30, y); y += 44;
+  }
   // tramado de fax: umbral con ruido y rayas horizontales
   const img = x.getImageData(0, 0, W, H), d = img.data;
   for (let i = 0; i < W * H; i++) {

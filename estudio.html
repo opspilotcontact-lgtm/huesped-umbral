@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Estudio de grabación · la voz de Tomás</title>
+<style>
+  :root{color-scheme:dark}
+  *{box-sizing:border-box}
+  html,body{margin:0;background:#0b0b0c;color:#e6e1d6;font:16px/1.5 system-ui,sans-serif}
+  .col{max-width:760px;margin:0 auto;padding:32px 16px 80px}
+  h1{font:400 34px/1.1 Georgia,serif;margin:0 0 6px}
+  h2{font:400 22px/1.2 Georgia,serif;margin:32px 0 10px}
+  p{margin:0 0 12px}
+  .mut{color:#9b968b}
+  a{color:#9b968b}
+  a:focus-visible{outline:2px solid #e0484e;outline-offset:2px}
+  ul.plano{list-style:none;margin:0;padding:0}
+  ol{padding-left:20px;margin:0 0 12px}li{margin-bottom:6px}
+  button{font:inherit;min-height:48px;padding:10px 16px;border-radius:10px;border:1px solid #3a3833;background:#1a1918;color:#e6e1d6;cursor:pointer;margin:0 8px 8px 0}
+  button.pri{background:#b8312f;border-color:#b8312f;color:#fff}
+  button.grabando{background:#e0484e;border-color:#e0484e;color:#fff}
+  button[aria-pressed="true"]{background:#2b2926;border-color:#9b968b}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  button:focus-visible,summary:focus-visible,.toma:focus-visible{outline:2px solid #e0484e;outline-offset:2px}
+  .barra{position:sticky;top:0;z-index:2;background:#0b0b0c;border-bottom:1px solid #2a2926;padding:12px 0 4px;margin:0 0 8px}
+  .filtros{display:flex;flex-wrap:wrap;align-items:center;gap:0 4px}
+  .filtros span{font-size:14px;margin-right:6px}
+  #progreso{font-weight:600}
+  #aviso{min-height:1.5em;font-size:15px}
+  #aviso.error{color:#ff8a80}
+  .toma{border:1px solid #2a2926;border-radius:12px;padding:12px 12px 4px;margin:0 0 10px;background:#121110}
+  .toma.sel{border-color:#b8312f;box-shadow:0 0 0 1px #b8312f inset}
+  .toma.hecha{background:#141a14}
+  .cab{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;margin-bottom:4px}
+  .clave{font:600 14px/1.2 ui-monospace,monospace}
+  .insignia{font-size:12px;border:1px solid #3a3833;border-radius:6px;padding:1px 6px;white-space:nowrap}
+  .q-T{border-color:#6f8f6a;color:#b9d4b3}.q-I{border-color:#8a7442;color:#e0c98f}
+  .q-F{border-color:#b8312f;color:#ff9c95}.q-C{border-color:#4f6b8a;color:#a8c3e0}.q-U{border-color:#7a5a8a;color:#d3b3e0}
+  .cuando{font-size:13px;color:#9b968b}
+  .texto{font:18px/1.45 Georgia,serif;margin:4px 0 8px}
+  .acot{font-style:italic;color:#8a857b;font-size:.85em}
+  .nota{font-size:13px;color:#9b968b;margin:0 0 8px}
+  .ctrl{display:flex;flex-wrap:wrap;align-items:center}
+  .dur{font-size:14px;color:#9b968b;margin:0 8px 8px 0;font-variant-numeric:tabular-nums}
+  details.grupo{border:1px solid #2a2926;border-radius:12px;margin:0 0 10px;background:#0f0e0d}
+  details.grupo>summary{cursor:pointer;padding:12px;min-height:48px;list-style-position:inside}
+  details.grupo>.dentro{padding:0 10px 2px}
+  .cuenta{font-size:13px;color:#9b968b}
+  .ocultar{display:none!important}
+  @media (max-width:420px){
+    h1{font-size:28px}
+    button{padding:10px 12px}
+    .texto{font-size:17px}
+  }
+</style>
+</head>
+<body>
+<div class="col">
+  <h1>La voz de Tomás</h1>
+  <p class="mut">Estudio de grabación · El Huésped del Umbral</p>
+
+  <h2>Quién es Tomás</h2>
+  <p>Tomás tiene 58 años y habla desde una oficina de un pueblo, en noviembre de 1986, por un walkie. Español de España, de pueblo, sin acento de locutor. Frases cortas, con pausas. Voz grave y pegada al micrófono, como quien habla bajito para que no le oigan desde la otra habitación.</p>
+
+  <h2>Cómo grabar</h2>
+  <ol>
+    <li>Busca un cuarto callado, sin eco, con la puerta cerrada. Un dormitorio con cortinas va mejor que un baño.</li>
+    <li>Vale el micrófono del móvil o el de unos auriculares. Ponlo a un palmo de la boca, un poco de lado para que las pes no peten.</li>
+    <li>Lo que va entre paréntesis y en cursiva son acotaciones: te dicen cómo decirlo, pero no se leen.</li>
+    <li>Pulsa <b>Grabar</b>, espera un segundo, di la frase, espera otro segundo y pulsa <b>Parar</b>. Si no te gusta, vuelve a grabar encima.</li>
+    <li>Escúchala «por la radio» para oír cómo quedará en el juego.</li>
+  </ol>
+  <p class="mut">Con teclado: las flechas cambian de frase, la barra espaciadora graba y para, y Enter la pone por la radio.</p>
+
+  <h2>Dónde se guarda</h2>
+  <p>Las grabaciones se quedan en este navegador, en este dispositivo. El juego abierto desde esta misma dirección las usa directamente. Si grabas desde las Quest, se quedan en las Quest.</p>
+  <p>Para que suenen en cualquier dispositivo, pulsa <b>Exportar todas</b>: se descargan los archivos con su nombre (por ejemplo <code>T01.webm</code>) y hay que meterlos en la carpeta <code>voces/</code> del repo. El navegador puede pedirte permiso para descargar varios archivos a la vez: dale a permitir.</p>
+
+  <p>
+    <button class="pri" id="exportar" aria-label="Exportar todas las grabaciones como archivos">Exportar todas</button>
+    <button id="importar" aria-label="Importar archivos de voz">Importar</button>
+    <input type="file" id="archivos" accept="audio/*,.webm,.ogg,.mp3,.wav,.m4a" multiple hidden>
+  </p>
+  <p class="mut">Al importar, cada archivo tiene que llamarse como su toma, por ejemplo <code>T23_cocina.webm</code>.</p>
+
+  <div class="barra">
+    <p><span id="progreso">0 de 0 grabadas</span></p>
+    <div class="filtros" role="group" aria-label="Filtrar por estado">
+      <span class="mut">Ver</span>
+      <button data-estado="todas" aria-pressed="true">Todas</button>
+      <button data-estado="pendientes" aria-pressed="false">Pendientes</button>
+      <button data-estado="grabadas" aria-pressed="false">Grabadas</button>
+    </div>
+    <div class="filtros" role="group" aria-label="Filtrar por quién habla">
+      <span class="mut">Quién</span>
+      <button data-quien="" aria-pressed="true">Todos</button>
+      <button data-quien="T" aria-pressed="false" aria-label="Solo Tomás">T Tomás</button>
+      <button data-quien="I" aria-pressed="false" aria-label="Solo imitaciones">I imitación</button>
+      <button data-quien="F" aria-pressed="false" aria-label="Solo voz falsa">F voz falsa</button>
+      <button data-quien="C" aria-pressed="false" aria-label="Solo otros canales">C otros canales</button>
+    </div>
+    <p id="aviso" role="status" aria-live="polite"></p>
+  </div>
+
+  <div id="lista"><p class="mut">Cargando el guion…</p></div>
+  <p id="vacio" class="mut" hidden>No hay ninguna toma con este filtro.</p>
+
+  <p class="mut" style="margin-top:32px"><a href="f4.html">Volver a F4</a> · <a href="f3.html">F3</a></p>
+</div>
+<script type="module" src="js/f4/estudio.js"></script>
+</body>
+</html>

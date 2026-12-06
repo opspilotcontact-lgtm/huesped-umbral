@@ -82,14 +82,18 @@ export class CamaraFisica {
     this.sonido?.sonar('disparo', pos, { vol: 0.9, alcance: 1.5 });
     this.flashMesh.material.emissiveIntensity = 4;
     this.carga = 0; this.cargando = false;
-    // sale la foto por la ranura
+    this.expulsar(foto, t);
+    this.informe.log(`Disparo (quedan ${this.camara.quedan}) · ${foto.userData.conLargo ? 'el Largo está en el encuadre' : 'nada en el encuadre'}`);
+    this.alFoto?.(foto);
+  }
+
+  // sale la foto por la ranura, con el motor
+  expulsar(foto, t) {
     this.salida.add(foto);
     foto.position.set(0, 0, 0); foto.rotation.set(-Math.PI / 2, 0, Math.PI);
     foto.userData.esFoto = true;
     this.expulsando = { foto, t0: t };
     setTimeout(() => this.sonido?.sonar('motor', this.grupo.getWorldPosition(new THREE.Vector3()), { vol: 0.7, variante: false }), 150);
-    this.informe.log(`Disparo (quedan ${this.camara.quedan}) · ${foto.userData.conLargo ? 'el Largo está en el encuadre' : 'nada en el encuadre'}`);
-    this.alFoto?.(foto);
   }
 
   actualizar(t, dt) {

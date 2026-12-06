@@ -21,6 +21,7 @@ export class Radio {
   }
 
   pulsar(on, t) {
+    this.alPulsar?.(on, t);
     this.hablando = on && this.carga > 0;
     const p = this.walkie.getWorldPosition(new THREE.Vector3());
     if (on) {

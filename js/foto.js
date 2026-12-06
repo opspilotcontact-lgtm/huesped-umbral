@@ -136,6 +136,16 @@ export class Camara {
     return foto;
   }
 
+  // Una foto que no sale del objetivo (la de Pilar, la del cabo suelto): dos lienzos, lo normal y lo que sube con sal
+  fotoDeLienzos(normal, conSal, t, { conLargo = true } = {}) {
+    const tx = c => { const x = new THREE.CanvasTexture(c); x.colorSpace = THREE.SRGBColorSpace; return x; };
+    const foto = crearPolaroid(tx(normal), conSal ? tx(conSal) : null);
+    foto.userData.rt = { dispose() {} }; foto.userData.t0 = t; foto.userData.conLargo = conLargo; foto.userData.dosCapas = !!conSal;
+    foto.userData.estado = { sal: 0, manchas: 0, mojada: 0 };
+    this.fotos.push(foto);
+    return foto;
+  }
+
   actualizar(t) {
     U.uFlash.value = t < this.flashHasta ? 1 : 0;
     for (const f of this.fotos) {
@@ -160,7 +170,7 @@ export function luzEn(p) {
 }
 
 // Polaroid: marco blanco 88×107 mm, imagen 79×79 mm.
-function crearPolaroid(tex, texSal = null) {
+export function crearPolaroid(tex, texSal = null) {
   const g = new THREE.Group();
   const marco = new THREE.Mesh(new THREE.BoxGeometry(0.088, 0.107, 0.0012), new THREE.MeshStandardMaterial({ color: 0xece8de, roughness: 0.75 }));
   marco.castShadow = true;

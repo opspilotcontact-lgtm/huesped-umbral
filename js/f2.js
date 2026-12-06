@@ -29,13 +29,18 @@ import { Radio, crearPetaca, crearRollo } from './f2/radio.js';
 import { PAGINAS } from './reparto.js';
 import { LargoF3 } from './f3/largo3.js';
 import { cargarCuerpo } from './f3/cuerpo.js';
+import { Emisora } from './f4/emisora.js';
+import { Historia } from './f4/historia.js';
+import { cargarVoz } from './f4/voces.js';
 
-// f3.html usa esta misma página con el Largo de verdad (modelo del hub, siete animaciones e IA con oído).
-const FASE3 = document.documentElement.dataset.fase === '3';
+// f3.html usa esta misma página con el Largo de verdad (modelo del hub, siete animaciones e IA con oído);
+// f4.html, además, con la historia: la voz de Tomás por la emisora, los canales, el guion entero y los dos finales.
+const NFASE = +(document.documentElement.dataset.fase || 2);
+const FASE3 = NFASE >= 3, FASE4 = NFASE >= 4;
 const cuerpoLargo = FASE3 ? cargarCuerpo('assets/largo').catch(e => { console.error(e); return null; }) : null;
 
 const $ = s => document.querySelector(s);
-const FASE = document.documentElement.dataset.fase === '3' ? 'F3' : 'F2', CLAVE_INFORME = `huesped-${FASE.toLowerCase()}-informe`;
+const FASE = `F${NFASE}`, CLAVE_INFORME = `huesped-${FASE.toLowerCase()}-informe`;
 const informe = new Informe(CLAVE_INFORME, FASE);
 const NIVELES = [0.6, 0.8, 0.88, 0.95];
 const TENUE = 0.42;
@@ -74,7 +79,7 @@ const mapa = new Mapa();
 const reparto = new Reparto(scene, casa, mapa, informe, semilla);
 const manos = new Manos(scene, casa);
 const papeles = new Set(); // papeles que se leen con la luz de la linterna (ver hacerPapel)
-let sonido = null, largo = null;
+let sonido = null, largo = null, emisora = null, historia = null;
 
 // la cabeza (para el visor de la cámara): sigue a la cámara de la escena
 const cabezaObj = new THREE.Object3D(); cam.add(cabezaObj);
@@ -109,6 +114,7 @@ reparto.fabricas.pilas = () => manos.registrar(crearPetaca(), { radio: 0.05, pos
 reparto.fabricas['rollo del fax'] = () => manos.registrar(crearRollo(), { radio: 0.11, pos: [0, -0.03, -0.05] });
 // coger una página mientras la otra mano sostiene el cuaderno: va dentro
 manos.alCoger = (m, obj) => {
+  historia?.alCoger(obj);
   if (!obj.userData.paginaPilar) return;
   if (manos.manos.some(x => x !== m && x.objeto === cuaderno.grupo)) { manos.soltar(m, { sinCaer: true }); cuaderno.guardar(obj); }
   else informe.log(`Coges la ${obj.userData.nombre}`);
@@ -129,7 +135,7 @@ let walkieColocado = false, tInicio = 0, tApagon = -1;
 const cabeza = new THREE.Vector3(), dirOjo = new THREE.Vector3(), inicio = new THREE.Vector3();
 let fps = 0, framesSeg = 0, tSeg = 0, tPanel = 0, fpsMin = 99;
 let versionMapa = '', salaActual = null, umbralesVersion = 0;
-const botonesPrevios = new Map();
+const botonesPrevios = new Map(), canalStick = new Map();
 let gatilloIzq = false;
 const teclas = new Set();
 
@@ -175,8 +181,9 @@ tiza.alUmbral = (u, viejo) => {
   publicarHuecos(lista);
   largo?.ponerUmbrales(lista);
   sal.ponerUmbrales(lista);
+  historia?.alUmbral(u);
 };
-sal.alSellar = u => largo?.sellados.add(u);
+sal.alSellar = u => { largo?.sellados.add(u); historia?.alSellar(u); };
 sal.alRomper = u => largo?.sellados.delete(u);
 
 function rehacerMapa() {
@@ -201,6 +208,7 @@ function empezarNoche(t) {
   sonido?.apagarZumbido(1.6);
   if (largo) { largo.auto = true; largo.tProximo = 10; }
   informe.log(`Empieza la noche: apagón en 20 s. ${tiza.umbrales().length} umbrales marcados`);
+  historia?.alNoche();
 }
 
 // Lo pequeño del reparto se coge: las páginas del cuaderno se leen en la mano, los cargadores se meten en la cámara.
@@ -230,13 +238,15 @@ camaraF.alFoto = foto => {
     alCoger: () => { cubeta.sacar(foto); fax.sacar(foto); cuerda.descolgar(foto); },
   });
   foto.userData.alBorrar = () => manos.quitar(foto);
+  if (largo && !foto.userData.dePilar && !foto.userData.lienzo) { foto.userData.estadoLargo = largo.estado; foto.userData.umbralLargo = largo.umbral; }
+  historia?.alFoto(foto);
 };
 camara.antes = desde => largo?.antesFoto(desde);
 camara.despues = () => largo?.despuesFoto();
-camara.alDisparar = pos => { largo?.flash(pos); };
+camara.alDisparar = (pos, conLargo) => { largo?.flash(pos); historia?.alDisparo(conLargo); };
 camaraF.alPitar = pos => { if (FASE3) largo?.oir(pos, 0.25, 'el pitido del flash', cabeza); };
 fax.alEnviar = pos => largo?.oir(pos, 1, 'el fax', cabeza);
-fax.alRecibir = () => { vibrar('left', 0.3, 80); hacerPapel(fax.hojas.at(-1).malla); };
+fax.alRecibir = texto => { vibrar('left', 0.3, 80); hacerPapel(fax.hojas.at(-1).malla); historia?.alFax(texto); };
 dinamo.alOirse = pos => largo?.oir(pos, 0.3, 'la manivela', cabeza);
 
 // Papeles (hoja del fax, páginas, tarjeta): se leen con la misma luz que las fotos, la de la linterna.
@@ -284,6 +294,7 @@ function pintarPanel() {
     fax.texto().slice(0, 44),
     `${radio.texto()} · cuaderno ${cuaderno.tiene.size}/6`,
     largo ? largo.texto().slice(0, 44) : 'Largo: —',
+    ...(historia ? [`${emisora.texto()}`.slice(0, 44), historia.texto().slice(0, 44)] : []),
     fase === 'tiza' ? 'X: empezar la noche' : `Oscuridad ${Math.round(U.uOscuridad.value * 100)} % (A)`,
   ]);
 }
@@ -336,6 +347,7 @@ function bucle(_, frame, dtFijo) {
       }
     }
     reparto.actualizar(cabeza, ojo, fase === 'noche' && t - tApagon > 0);
+    if (emisora) { emisora.actualizar(t, dt, { forzarVoz: teclas.has('KeyU') }); historia.actualizar(t, dt); colocarSubtitulo(); }
 
     manos.actualizar(t, dt);
     camaraF.actualizar(t, dt);
@@ -382,6 +394,13 @@ function leerBotones(frame, t) {
     const pulsado = i => gp.buttons[i]?.pressed && !prev[i];
     const soltado = i => !gp.buttons[i]?.pressed && prev[i];
     const m = src.handedness === 'left' ? manoI : src.handedness === 'right' ? manoD : null;
+    if (m && emisora && m.objeto === walkie) {
+      const x = gp.axes[2] || 0, antes = canalStick.get(src) || 0;
+      const ahora = x > 0.7 ? 1 : x < -0.7 ? -1 : 0;
+      if (ahora && ahora !== antes) emisora.cambiarCanal(ahora);
+      canalStick.set(src, ahora);
+      if (pulsado(3)) emisora.encendido ? emisora.apagar() : emisora.encender();
+    }
     if (m) {
       if (pulsado(1)) agarrar(m);
       if (soltado(1) && m.objeto?.userData.agarre.fijo) manos.soltar(m);
@@ -425,6 +444,60 @@ function crearSonidoYLargo() {
   largo.mapa = mapa; sonido.mapa = mapa;
   largo.ponerUmbrales(tiza.umbrales());
   window.__f2.sonido = sonido; window.__f2.largo = largo;
+  if (FASE4) crearHistoria();
+}
+
+// ---------- F4: la emisora y la historia ----------
+function crearHistoria() {
+  emisora = new Emisora({ sonido, radio, walkie, informe, cargarVoz });
+  radio.alPulsar = on => emisora.pulsar(on);
+  emisora.alSubtitulo = (texto, quien, canal) => subtitular(texto, canal);
+  const j = {
+    get cabeza() { return cabeza; }, get dirOjo() { return dirOjo; }, get sala() { return salaActual; },
+    get puesto() { return walkieColocado && mapa.listo ? mapa.salaEn(inicio) : null; }, get inicio() { return inicio; },
+    get walkieColocado() { return walkieColocado; }, get largo() { return largo; }, U,
+    empezarNoche: () => empezarNoche(reloj.elapsedTime), vibrar,
+    crearPapel: texto => {
+      const g = crearPaginaSuelta(texto, 0);
+      hacerPapel(g.userData.papel);
+      manos.registrar(g, { radio: 0.09, plano: true, pos: [0, 0.03, -0.12], rot: [-0.9, 0, 0] });
+      g.position.copy(walkie.position).add(new THREE.Vector3(-0.1, 0.004, 0.12)); g.rotation.set(-Math.PI / 2, 0, 0.3);
+      scene.add(g);
+      informe.log('Aparece una hoja húmeda junto al walkie');
+      return g;
+    },
+  };
+  historia = new Historia({ emisora, fax, camaraF, camara, sal, tiza, radio, cubeta, dinamo, manos, informe, renderer, j });
+  window.__f2.emisora = emisora; window.__f2.historia = historia;
+}
+
+// Subtítulos: lo que se dice por la radio, en una tira delante de los ojos (canal y texto)
+const subt = (() => {
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 160;
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.078), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthTest: false }));
+  m.renderOrder = 99; m.visible = false; m.userData.noEnFoto = true;
+  scene.add(m);
+  return { c, tex, m };
+})();
+function subtitular(texto, canal) {
+  subt.m.visible = !!texto;
+  if (!texto) return;
+  const x = subt.c.getContext('2d');
+  x.clearRect(0, 0, 1024, 160);
+  x.fillStyle = 'rgba(0,0,0,0.6)'; x.fillRect(0, 0, 1024, 160);
+  x.fillStyle = '#9fd39a'; x.font = 'bold 26px monospace'; x.fillText(canal ? `CANAL ${canal}` : 'INTERFERENCIA', 20, 34);
+  x.fillStyle = '#f2efe6'; x.font = '30px system-ui, sans-serif';
+  const pal = texto.split(' '); let l = '', y = 74;
+  for (const p of pal) { if (x.measureText(l + p).width > 980) { x.fillText(l, 20, y); y += 38; l = ''; if (y > 150) break; } l += p + ' '; }
+  if (y <= 150) x.fillText(l, 20, y);
+  subt.tex.needsUpdate = true;
+}
+function colocarSubtitulo() {
+  if (!subt.m.visible) return;
+  const arriba = new THREE.Vector3(0, 1, 0);
+  subt.m.position.copy(cabeza).addScaledVector(dirOjo, 0.6).addScaledVector(arriba, -0.17);
+  subt.m.lookAt(cabeza);
 }
 
 // ---------- realidad mixta ----------
@@ -557,6 +630,9 @@ function entrarEscritorio() {
     if (e.code === 'KeyB') mostrarTodo();
     if (FASE3 && e.code === 'KeyJ') { const l = ['dedos', 'cara', 'cuerpo', 'retirarse', 'quieto', 'ladear', 'empujar', 'caminar', 'dormido']; demoI = (demoI + 1) % l.length; largo.demo(l[demoI], cabeza); }
     if (FASE3 && e.code === 'KeyK') largo.pararDemo();
+    if (emisora && e.code === 'Comma') emisora.cambiarCanal(-1);
+    if (emisora && e.code === 'Period') emisora.cambiarCanal(1);
+    if (emisora && e.code === 'KeyX') emisora.encendido ? emisora.apagar() : emisora.encender();
   });
 }
 // En el ordenador la foto recién salida se coge con Q aunque cuelgue fuera de la vista
@@ -633,7 +709,7 @@ mostrarInforme();
   $('#estado').textContent = ok ? 'Listo. Ponte las gafas y entra.' : 'Este navegador no abre realidad mixta. Usa el de las Quest, o prueba en el ordenador.';
 })();
 window.__f2 = {
-  scene, casa, camara, camaraF, cubeta, sal, fax, cuerda, dinamo, manos, U, informe, renderer, tiza, mapa, reparto, teclas,
+  scene, casa, camara, camaraF, cubeta, sal, fax, cuerda, dinamo, manos, radio, U, informe, renderer, tiza, mapa, reparto, teclas,
   get cabeza() { return cabeza; }, get manoI() { return manoI; }, get manoD() { return manoD; },
   avanzar: (seg, paso = 1 / 30) => { for (let k = 0; k < seg / paso; k++) bucle(0, null, paso); },
   empezarNoche: () => empezarNoche(reloj.elapsedTime), mostrarTodo, agarrar: (lado, obj) => manos.coger(lado === 'izq' ? manoI : manoD, obj),
