@@ -109,6 +109,9 @@ Página `f4.html`: la misma noche (`js/f2.js` con `data-fase="4"`), con el Largo
 
 1. Lee `docs/guion-para-grabar.html` (también publicado como artifact P8si6gRTgHoTvEZ5VU4idj): 123 frases en orden, 3 s entre frases, «repito» si se equivoca, 1 s de hueco donde va la habitación. Se genera con `node herramientas/guion_grabar.mjs`, que también escribe `docs/orden-grabacion.json`. **No cambiar el texto ni el orden mientras haya audios grabados con esa versión.**
 2. `python herramientas/procesar_voz.py audio1.ogg [audio2.ogg …] [--tono -2] [--sala 0.18] [--modelo medium]`: whisper (faster-whisper, local) con palabras, corte por silencios, descarta los «repito», alinea con el orden, baja el tono, sala de oficina, pega las habitaciones en los huecos y escribe `voces/*.wav` (16 kHz) + `voces/indice.json`. Deja `docs/informe-voz.md` con lo dudoso (⚠ parecido < 0,6) y lo que falta.
+   - **Hecho el 6-dic:** audio de 13,8 min → 123/123 frases, 142 wav (8 kHz, 14 MB). El fundador no deja pausas largas y corrige diciendo «repito N» + la frase: por eso el alineado es palabra a palabra (no por silencios), se queda con lo que va detrás del último «repito» y, si una frase sale dos veces seguidas, con la última. La transcripción se cachea en `herramientas/tts/` (ajustar `--tono`/`--sala` tarda < 1 min). Las imitaciones I01-I05 se montan en el juego con trozos de sus tomas; C03 es respiración sintética.
+   - Para oír cómo queda sin abrir el juego: `python herramientas/muestra_radio.py . muestra.wav`.
+   - Revisar a oído: A03 (whisper no oyó «La foto, boca abajo,») y T10 (tropiezo a mitad).
 3. Lo que falte se graba suelto en `estudio.html` o se rellena con la voz de Windows: `powershell -NoProfile -ExecutionPolicy Bypass -File herramientasoz_tomas.ps1` (Microsoft Pablo; respeta lo grabado a mano).
 
 Puerta de F4: una partida de 30 min sin atascos, y nadie nota la voz falsa la primera vez pero duda a la tercera. El informe se guarda en `huesped-f4-informe`.
