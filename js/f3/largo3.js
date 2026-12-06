@@ -50,6 +50,12 @@ export class LargoF3 extends Largo {
     this.alGolpe = null;                // (umbral) para vibrar
     this.final = false;                 // asedio final: puede usar los umbrales sellados (F4)
     this.demoModo = null;
+    // presupuesto de visibilidad: casi nunca se ve entero; se siente más que se ve
+    this.vislumbre = 0; this.durVislumbre = 1; this.cdVislumbre = 15; this.dotLento = null; this.umbralDot = null;
+    this.tCaraVista = 0; this.dedosBreve = false;
+    this.parpadeo = 0;                  // s: la luz debería parpadear (lo lee quien lleve la linterna, si quiere)
+    this.pres = { cdPasos: 30, cdResp: 14, cdSombra: 45, cdDedos: 25, pasos: 0, n: 0, camino: 0, ultimo: 0, quieto: 0 };
+    this.sombra = null;
   }
 
   vestir(c) {
@@ -104,7 +110,7 @@ export class LargoF3 extends Largo {
 
   puedeFuerte() { return this.reloj - this.ultimoFuerte >= FUERTE_CADA || this.final; }
 
-  asomarse(u, ojo, motivo) {
+  asomarse(u, ojo, motivo, soloDedos = false) {
     if (!this.cuerpo) { this.informe.log('Asomo pedido, pero el modelo aún se está cargando'); return; }
     if (u.c.distanceTo(ojo) < DIST_MIN + 0.2 && !this.final) { this.dormir(u, ojo); this.informe.log('Estás demasiado cerca del umbral: no se asoma'); return; }
     this.colocar(u, ojo);
@@ -113,6 +119,8 @@ export class LargoF3 extends Largo {
     // hasta dónde llega este asomo: lo fuerte (cara, medio cuerpo) solo cada 90 s y en presión o asedio
     const tope = this.ciclo.fase === 'asedio' || motivo === 'pedido' || /oye/.test(motivo) ? 4 : this.ciclo.fase === 'presion' ? 3 : 2;
     this.etapaMax = this.puedeFuerte() ? tope : Math.min(tope, 2);
+    this.dedosBreve = soloDedos; this.tCaraVista = 0;
+    if (soloDedos) this.etapaMax = 1;
     this.rig.raiz.visible = true; this.rig.raiz.userData.soloEnFoto = false;
     this.v = { dedos: 0, cara: 0, cuerpo: 0 };
     this.asomos++;
@@ -215,10 +223,14 @@ export class LargoF3 extends Largo {
     this.uPalidez.value += ((luzCerca ? 1 : 0) - this.uPalidez.value) * Math.min(1, dt * 3);
     if (this.matOjo) this.matOjo.emissiveIntensity = this.estado === 'asomando' ? 0.25 * Math.min(1, this.v.cara * 2) : this.estado === 'empujando' ? 0.2 : 0;
     this.enLuz = false;
+    this.parpadeo = Math.max(0, this.parpadeo - dt);
+    if (this.auto) this.vislumbrar(dt, j);
 
     switch (this.estado) {
       case 'asomando': this.actualizarAsomo(dt, j); break;
       case 'retirandose':
+        // si huye de la luz o de tu mirada, se va a parpadeos
+        if (this.rapido && raiz.visible) raiz.visible = Math.sin(this.reloj * 70) > -0.3;
         if (this.v.dedos + this.v.cara + this.v.cuerpo < 0.02) {
           raiz.visible = false;
           const u = this.umbral;
@@ -262,10 +274,13 @@ export class LargoF3 extends Largo {
         if (this.umbral) t.asomo(this.v, { t: this.reloj, mirado: this.tMirado, ladeo: this.ladeo, ojo: j.ojo });
         break;
       case 'empujando': t.empujar(this.empuje.f, { ojo: j.ojo }); break;
-      case 'dormido':
-        raiz.visible = false; raiz.userData.soloEnFoto = true;
+      case 'dormido': {
+        // dormido solo lo ven las fotos, salvo un vislumbre de ~1 s (que acaba parpadeando)
+        const vis = this.vislumbre > 0 && !(this.vislumbre < this.durVislumbre * 0.35 && Math.sin(this.reloj * 55) < 0);
+        raiz.visible = vis; raiz.userData.soloEnFoto = true;
         if (this.umbral) t.dormido({ t: this.reloj, ojo: j.ojo, ojosAbiertos: this.ojosAbiertos });
         break;
+      }
       case 'andando': {
         // 7 · caminar encorvado: no se ve a simple vista, pero el visor y las fotos lo pillan por el pasillo
         raiz.visible = false; raiz.userData.soloEnFoto = true;
@@ -288,6 +303,15 @@ export class LargoF3 extends Largo {
     const mirado = hacia.dot(j.dir) > Math.cos(THREE.MathUtils.degToRad(20)) && dist < 9;
     if (mirado) { this.tMirado += dt; this.tNoMirado = 0; } else { this.tNoMirado += dt; if (this.tNoMirado > 1) this.tMirado = 0; }
     this.tEtapa += dt;
+    if (this.v.cara > 0.4) this.tCaraVista += dt;
+    // los dedos en el marco son un instante
+    if (this.dedosBreve && this.tEtapa > 2.2) { this.retirarse(false, 'dedos breves'); return; }
+    // presupuesto de visibilidad: con la cara fuera, si la miras ~1 s o lleva ~1,5 s a la vista, se esfuma
+    if (this.v.cara > 0.4 && ((mirado && this.tMirado > 0.9) || this.tCaraVista > (mirado ? 1.5 : 5))) {
+      this.parpadeo = 0.6;
+      this.sonido?.sonar('roce', this.marco.localToWorld(new THREE.Vector3(this.lateral * 0.7, 1.2, -0.3)), { vol: 0.45 });
+      this.retirarse(true, 'la has visto demasiado: se esfuma'); return;
+    }
 
     // no se deja acercar a menos de un metro
     if (!this.final && this.umbral.c.distanceTo(j.ojo) < DIST_MIN) { this.retirarse(false, 'te acercas a menos de un metro'); return; }
@@ -295,7 +319,7 @@ export class LargoF3 extends Largo {
     const luz = this.iluminado(j, punto, 4.5);
     this.enLuz = luz;
     this.tLuz = luz ? (this.tLuz || 0) + dt : 0;
-    if (this.tLuz > 0.5) { this.retirarse(true, 'linterna'); return; }
+    if (this.tLuz > 0.3) { this.parpadeo = 0.6; this.retirarse(true, 'linterna'); return; }
     if (mirado) {
       // 5 · menos de 2 s: quieto (y 6 · ladea la cabeza). Entre 2 y 6: retrocede despacio, sin desaparecer.
       if (this.tMirado > 2 && this.tMirado < 6 && this.tEtapa > 1.4 && this.etapa > 1) { this.etapa--; this.tEtapa = 0; this.informe.log(`Le miras: retrocede a «${ETAPAS[this.etapa]}»`); }
@@ -340,6 +364,7 @@ export class LargoF3 extends Largo {
     this.quietoOscuro = v < 0.12 && oscuro ? this.quietoOscuro + dt : 0;
     if (this.quietoOscuro > 25 && c.fase === 'asedio') { this.cambiarFase('retirada', 'te quedas quieto a oscuras: pierde tu rastro'); this.quietoOscuro = 0; }
     if (this.rastro && this.reloj - this.rastro.t > 40) this.rastro = null;
+    this.presencia(dt, j, v);
 
     // vigilancia: lo que miras sin parar
     for (const [u, s] of this.vigilancia) this.vigilancia.set(u, s * Math.exp(-dt / 25));
@@ -358,6 +383,111 @@ export class LargoF3 extends Largo {
         this.informe.log(`Vigilas ${mirado.tipo} #${mirado.id} sin parar: se cambia en silencio a ${u.tipo} #${u.id}, a tu espalda`);
       }
     }
+  }
+
+  // ---------- verlo poco, notarlo mucho ----------
+  // Vislumbre: dormido en su umbral, se deja ver ~1 s cuando lo pillas por el borde de la linterna o al girar la
+  // cabeza hacia su puerta. Luego parpadea y ya no está. Las fotos lo siguen mostrando siempre.
+  vislumbrar(dt, j) {
+    if (this.estado !== 'dormido' || !this.umbral || !this.cuerpo) { this.vislumbre = 0; this.umbralDot = null; return; }
+    if (this.vislumbre > 0) { this.vislumbre -= dt; return; }
+    this.cdVislumbre -= dt;
+    const c = this.umbral.c.clone().setY(1.2), d = c.clone().sub(j.ojo), dist = d.length();
+    const dot = d.normalize().dot(j.dir);
+    if (this.umbralDot !== this.umbral || this.dotLento == null) { this.umbralDot = this.umbral; this.dotLento = dot; }
+    const giro = this.dotLento < 0.6 && dot > 0.85;
+    this.dotLento += (dot - this.dotLento) * Math.min(1, dt * 3);
+    if (this.cdVislumbre > 0 || dist < 1.8 || dist > 7 || this.ciclo.fase === 'retirada') return;
+    let borde = false;
+    if (j.luzPos && j.carga >= 0.2) {
+      const dl = c.clone().sub(j.luzPos).normalize().dot(j.luzDir);
+      borde = dl > j.cosLuz && dl < j.cosLuz + (1 - j.cosLuz) * 0.2;
+    }
+    if (!borde && !giro) return;
+    const p = { acecho: 0.3, presion: 0.6, asedio: 0.8 }[this.ciclo.fase] ?? 0.3;
+    if (Math.random() > p) { this.cdVislumbre = 8; return; }
+    this.colocar(this.umbral, j.ojo);
+    this.ojosAbiertos = Math.random() < 0.7;
+    this.vislumbre = this.durVislumbre = 0.7 + Math.random() * 0.7;
+    this.cdVislumbre = 30 + Math.random() * 20;
+    this.sonido?.sonar('roce', this.umbral.c.clone().setY(1.2), { vol: 0.35, alcance: 1.4 });
+    this.informe.log(`Vislumbre de ${this.vislumbre.toFixed(1)} s en ${this.umbral.tipo} #${this.umbral.id} (${borde ? 'borde de la linterna' : 'al girar la cabeza'})`);
+  }
+
+  // Presencia sin verlo: pasos a tu espalda que se acercan y se paran cuando paras, respiración al otro lado de la
+  // puerta, dedos fugaces en el marco que vigilas y una sombra que cruza el cono de la linterna.
+  presencia(dt, j, v) {
+    const p = this.pres, f = this.ciclo.fase;
+    p.cdPasos -= dt; p.cdResp -= dt; p.cdSombra -= dt; p.cdDedos -= dt;
+    const mueve = v > 0.3;
+    // 1 · pasos detrás de ti
+    if (p.pasos > 0) {
+      if (!mueve) {
+        p.quieto += dt;
+        if (p.quieto > 0.4) {
+          // para justo cuando paras... y un último paso, más cerca de lo que debería
+          const at = this.atras(1.3); if (at && p.n >= 2) setTimeout(() => this.sonido?.sonar('paso', at.clone().setY(0.05), { vol: 0.6, alcance: 1.2 }), 900);
+          p.pasos = 0;
+        }
+      } else {
+        p.quieto = 0; p.camino += v * dt;
+        if (p.camino - p.ultimo > 0.64) {
+          p.ultimo = p.camino; p.pasos--; p.n++;
+          const at = this.atras(Math.max(1.4, 2.6 - p.n * 0.2));
+          if (at) setTimeout(() => this.sonido?.sonar('paso', at.clone().setY(0.05), { vol: 0.8, alcance: 1.2 }), 220);
+        }
+      }
+    } else if (p.cdPasos <= 0 && mueve && f !== 'retirada' && this.estado !== 'andando' && this.estado !== 'siguiendo') {
+      const [a, b] = f === 'asedio' ? [14, 26] : f === 'presion' ? [24, 42] : [55, 90];
+      p.cdPasos = a + Math.random() * (b - a);
+      if (Math.random() < 0.7) { p.pasos = 5 + Math.floor(Math.random() * 4); p.n = 0; p.ultimo = p.camino; p.quieto = 0; this.informe.log('Pasos a tu espalda'); }
+    }
+    // 2 · respiración al otro lado de la puerta donde duerme
+    const u = this.umbral;
+    if (p.cdResp <= 0 && this.estado === 'dormido' && u && u.tipo === 'puerta' && f !== 'retirada') {
+      const dist = Math.hypot(u.c.x - j.ojo.x, u.c.z - j.ojo.z);
+      if (dist > 0.9 && dist < 4.5) {
+        p.cdResp = 14 + Math.random() * 14;
+        if (Math.random() < (f === 'acecho' ? 0.35 : 0.8)) {
+          this.sonido?.sonar('respira', u.c.clone().setY(1.55).addScaledVector(u.n, -u.lado(j.ojo) * 0.25), { vol: 0.4, alcance: 0.7 });
+          this.informe.log('Respira al otro lado de la puerta');
+        }
+      }
+    }
+    // 3 · dedos fugaces: miras mucho rato su puerta
+    if (p.cdDedos <= 0 && this.estado === 'dormido' && u && f !== 'retirada' && (this.vigilancia.get(u) || 0) > 3.5) {
+      const dist = u.c.distanceTo(j.ojo);
+      if (dist > 1.8 && dist < 6) {
+        p.cdDedos = 30 + Math.random() * 25;
+        if (Math.random() < (f === 'acecho' ? 0.3 : 0.6)) this.asomarse(u, j.ojo, 'dedos en el marco', true);
+      }
+    }
+    // 4 · sombra que cruza el cono de la linterna
+    if (this.sombra) this.moverSombra(dt, j);
+    else if (p.cdSombra <= 0 && j.luzPos && j.carga >= 0.2 && (f === 'presion' || f === 'asedio')) {
+      p.cdSombra = 35 + Math.random() * 40;
+      if (Math.random() < 0.7) this.lanzarSombra(j);
+    }
+  }
+
+  lanzarSombra(j) {
+    const m = new THREE.Mesh(GEO_SOMBRA, matSombra().clone());
+    m.userData.noEnFoto = true; m.renderOrder = 50; m.frustumCulled = false;
+    this.scene.add(m);
+    this.sombra = { m, t: 0, dur: 0.8 + Math.random() * 0.5, lado: Math.random() < 0.5 ? -1 : 1, d: 2.3 + Math.random() * 1.2 };
+    this.informe.log('Una sombra cruza la linterna');
+  }
+
+  moverSombra(dt, j) {
+    const s = this.sombra; s.t += dt;
+    const k = s.t / s.dur;
+    if (k >= 1 || !j.luzPos) { this.scene.remove(s.m); s.m.material.dispose(); this.sombra = null; return; }
+    const f = j.luzDir, der = new THREE.Vector3().crossVectors(f, Y).normalize();
+    s.m.position.copy(j.luzPos).addScaledVector(f, s.d).addScaledVector(der, s.lado * (-0.9 + 1.8 * k));
+    s.m.position.y = 0.95;
+    s.m.lookAt(j.luzPos.x, 0.95, j.luzPos.z);
+    s.m.material.opacity = 0.9 * Math.sin(Math.PI * k);
+    if (s.t <= dt * 1.5) this.sonido?.sonar('roce', s.m.position.clone().setY(1.1), { vol: 0.35, alcance: 1.4 });
   }
 
   // La IA: según la fase, a dónde va y qué hace cuando toca.
@@ -535,6 +665,19 @@ export class LargoF3 extends Largo {
     const e = this.estado === 'asomando' ? ` · ${ETAPAS[this.etapa]}` : '';
     return `Largo: ${this.estado}${e} · ${u} · ${this.ciclo.fase}`;
   }
+}
+
+const GEO_SOMBRA = new THREE.PlaneGeometry(0.55, 1.9);
+let _matSombra = null;
+function matSombra() {
+  if (_matSombra) return _matSombra;
+  const c = document.createElement('canvas'); c.width = 64; c.height = 128;
+  const g = c.getContext('2d'), gr = g.createRadialGradient(32, 64, 4, 32, 64, 62);
+  gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(0.6, 'rgba(0,0,0,0.7)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+  g.setTransform(1, 0, 0, 2, 0, -64); g.fillStyle = gr; g.fillRect(0, 0, 64, 128);
+  const tex = new THREE.CanvasTexture(c);
+  _matSombra = new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0, depthWrite: false, fog: false });
+  return _matSombra;
 }
 
 const GEO_ARAÑAZO = new THREE.PlaneGeometry(0.12, 0.16);
