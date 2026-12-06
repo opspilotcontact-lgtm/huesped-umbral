@@ -114,7 +114,7 @@ export class Emisora {
       }
     }
     const grabada = partes.length && partes.every(Boolean);
-    const voz = grabada ? partes[0] : murmullo(c, dicho(l.texto.replace('[HABITACIÓN]', 'la habitación').replace('[HORA]', 'las tres')), l.quien, hash(clave));
+    const voz = grabada ? partes[0] : l.codigo === 'C03' ? respiracion(c, hash(clave)) : murmullo(c, dicho(l.texto.replace('[HABITACIÓN]', 'la habitación').replace('[HORA]', 'las tres')), l.quien, hash(clave));
     if (this.actual !== item || item.cortada) return; // lo han callado mientras cargaba
     const oido = this.seOye(item);
     item.oido = oido;
@@ -303,6 +303,20 @@ function murmullo(ctx, texto, quien, semilla) {
     x += (r() - 0.5) * 0.05;
     const fa = voc[0] + (vocN[0] - voc[0]) * k, fb = voc[1] + (vocN[1] - voc[1]) * k;
     d[i] = (res(f1, fa, x, 90) * 1.0 + res(f2, fb, x, 120) * 0.6) * env * 3.2;
+  }
+  return b;
+}
+
+// C03: alguien respira pegado al micrófono, despacio. Ruido soplado con la forma de cada inspiración y espiración.
+function respiracion(ctx, semilla) {
+  const sr = ctx.sampleRate, dur = 9, n = sr * dur, b = ctx.createBuffer(1, n, sr), d = b.getChannelData(0);
+  let rnd = semilla >>> 0; const r = () => ((rnd = (rnd * 1664525 + 1013904223) >>> 0) / 4294967296);
+  let lp = 0;
+  for (let i = 0; i < n; i++) {
+    const t = i / sr, ciclo = (t % 3) / 3, dentro = ciclo < 0.4;
+    const env = dentro ? Math.sin(Math.PI * ciclo / 0.4) ** 2 * 0.7 : Math.sin(Math.PI * (ciclo - 0.45) / 0.55) ** 2 * (ciclo > 0.45 ? 1 : 0);
+    lp += ((r() * 2 - 1) - lp) * (dentro ? 0.35 : 0.2);
+    d[i] = lp * env * 0.9;
   }
   return b;
 }
