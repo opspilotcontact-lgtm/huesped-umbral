@@ -17,7 +17,7 @@ export class Cuaderno {
     this.grupo = this.modelar();
     alPapel?.(this.izq); alPapel?.(this.der);
     manos.registrar(this.grupo, {
-      radio: 0.11, pos: [0, 0.05, -0.16], rot: [0.95, 0, 0],
+      radio: 0.11, pos: [0.02, 0.05, -0.16], rot: [0.95, -0.12, 0.06], balanceo: 0.8,
       usar: (m, on) => on && this.pasar(m),
       alCoger: () => this.abrir(true), alSoltar: () => this.abrir(false),
     });

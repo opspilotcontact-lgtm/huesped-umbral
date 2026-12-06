@@ -13,7 +13,7 @@ export class Sal {
     this.umbrales = []; this.sellados = new Set(); this.franjas = new Map();
     this.cubeta = null; this.saco = null;
     this.bote = this.modelarBote();
-    manos.registrar(this.bote, { radio: 0.05, pos: [0, -0.03, -0.035], rot: [0, 0, 0], alturaApoyo: 0 });
+    manos.registrar(this.bote, { radio: 0.05, pos: [0, -0.03, -0.035], rot: [0.12, -0.1, 0], balanceo: 0.4, libreRot: true, alturaApoyo: 0 });
     // granos en el aire
     this.aire = [];
     const geo = new THREE.BoxGeometry(0.0022, 0.0022, 0.0022);

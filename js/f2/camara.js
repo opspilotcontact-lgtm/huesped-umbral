@@ -31,7 +31,7 @@ export class CamaraFisica {
     this.cabeza = cabeza;  // el Object3D de la cabeza (al que se pega el visor)
     this.carga = 1; this.cargando = false; this.forzarVisor = false;
     this.grupo = this.modelar();
-    manos.registrar(this.grupo, { radio: 0.08, pos: [0, -0.01, -0.05], rot: [0, 0, 0], usar: (m, on, t) => on && this.disparar(t) });
+    manos.registrar(this.grupo, { radio: 0.08, pos: [0.01, -0.01, -0.05], rot: [0.1, -0.15, 0.03], balanceo: 0.3, usar: (m, on, t) => on && this.disparar(t) });
     this.rtVisor = new THREE.WebGLRenderTarget(256, 256, { colorSpace: THREE.SRGBColorSpace }); this.rtVisor.isXRRenderTarget = true;
     this.visor = new THREE.Mesh(new THREE.PlaneGeometry(0.06, 0.048), new THREE.ShaderMaterial({
       uniforms: { uImg: { value: this.rtVisor.texture }, uT: { value: 0 } },

@@ -5,6 +5,21 @@
 import * as THREE from 'three';
 
 const ALCANCE = 0.13;      // a esta distancia de la mano se coge algo (más su radio)
+const ENTRADA = 0.12;      // s que tarda el objeto en llegar a la mano al cogerlo (sin teletransporte)
+const K_POS = 25, K_ROT = 18; // muelle del objeto en la mano (1/s): sigue a su pose con un poco de retraso
+const _v = new THREE.Vector3(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _qb = new THREE.Quaternion();
+
+// Pose de agarre para una mano. Se define para la mano DERECHA (a.pos / a.rot) y la izquierda sale espejada
+// (x -> -x; giros en y y z -> -y, -z). Con a.poses = { izq: {pos, rot}, der: {pos, rot} } se fija a mano.
+function poseAgarre(a, lado) {
+  const o = a.poses?.[lado];
+  if (o) return { pos: new THREE.Vector3().fromArray(o.pos), q: new THREE.Quaternion().setFromEuler(_e.set(o.rot[0], o.rot[1], o.rot[2])) };
+  const esp = lado === 'izq';
+  return {
+    pos: new THREE.Vector3(esp ? -a.pos[0] : a.pos[0], a.pos[1], a.pos[2]),
+    q: new THREE.Quaternion().setFromEuler(_e.set(a.rot[0], esp ? -a.rot[1] : a.rot[1], esp ? -a.rot[2] : a.rot[2])),
+  };
+}
 
 export class Mano {
   constructor(lado, ancla) {
@@ -111,8 +126,13 @@ export class Manos {
     }
     this.cayendo.delete(obj);
     a.alCoger?.(mano); // antes de moverlo: el objeto puede despegarse de su sitio (ranura, cuerda, cubeta)
-    mano.ancla.add(obj);
-    obj.position.fromArray(a.pos); obj.rotation.fromArray(a.rot);
+    // se engancha a la mano SIN moverse en el mundo y de ahi se acerca a su pose (a.pos/a.rot) en ENTRADA s
+    mano.ancla.updateMatrixWorld(true); obj.updateMatrixWorld(true);
+    mano.ancla.attach(obj);
+    const pose = poseAgarre(a, mano.lado);
+    a._pos = pose.pos; a._q = pose.q; a._t = 0;
+    a._p0 = obj.position.clone(); a._q0 = obj.quaternion.clone();
+    if (a._p0.distanceTo(a._pos) > 0.6) { a._t = ENTRADA; obj.position.copy(a._pos); obj.quaternion.copy(a._q); } // de muy lejos (o sin mundo aun): directo
     mano.objeto = obj; a.cogido = true; a.cogidoPor = mano;
     this.alCoger?.(mano, obj);
     return true;
@@ -122,7 +142,7 @@ export class Manos {
     const obj = mano.objeto;
     if (!obj) return null;
     const a = obj.userData.agarre;
-    mano.objeto = null; a.cogido = false; a.cogidoPor = null;
+    mano.objeto = null; a.cogido = false; a.cogidoPor = null; a._pos = null;
     if (a.fijo) { a.alSoltar?.(mano); this.alSoltar?.(mano, obj); return obj; }
     obj.updateMatrixWorld();
     this.scene.attach(obj);
@@ -149,8 +169,35 @@ export class Manos {
     return y;
   }
 
+  // Objeto en la mano: va a su pose con un muelle suave y se retrasa un poco con la velocidad de la mano
+  // (el papel se inclina mas, el walkie casi nada). Todo en el espacio local de la mano: la posicion en el
+  // mundo no se retrasa mas que unos centimetros y solo mientras la mano se mueve rapido.
+  sostener(m, dt) {
+    const obj = m.objeto, a = obj?.userData.agarre;
+    if (!obj || a.fijo || !a._pos) return;
+    a._t += dt;
+    const e = a._t < ENTRADA ? a._t / ENTRADA : 1, s = e * e * (3 - 2 * e);
+    _p.copy(a._pos); _qb.copy(a._q);
+    if (e < 1) { _p.lerpVectors(a._p0, a._pos, s); _qb.slerpQuaternions(a._q0, a._q, s); }
+    // balanceo por la velocidad de la mano, en ejes de la mano
+    const sw = a.balanceo ?? (a.plano ? 1.4 : 0.6);
+    if (sw > 0) {
+      m.ancla.getWorldQuaternion(_q).invert();
+      _v.copy(m.vel); if (_v.length() > 3) _v.setLength(3);
+      _v.applyQuaternion(_q);
+      _p.addScaledVector(_v, -0.012 * sw);
+      const r = 0.07 * sw, lim = x => Math.max(-0.3, Math.min(0.3, x));
+      _qb.multiply(_q.setFromEuler(_e.set(lim(_v.z * r), 0, lim(-_v.x * r))));
+    }
+    const kp = 1 - Math.exp(-K_POS * dt), kr = 1 - Math.exp(-K_ROT * dt);
+    obj.position.lerp(_p, kp);
+    if (!(a.libreRot && e >= 1)) obj.quaternion.slerp(_qb, kr); // libreRot: otro codigo gira el objeto (el bote al verter)
+  }
+
   actualizar(t, dt) {
     for (const m of this.manos) m.registrar(t);
+    dt = Math.min(dt, 0.1);
+    for (const m of this.manos) this.sostener(m, dt);
     if (this.pinchar) for (const o of this.objetos) {
       const a = o.userData.agarre;
       if (!a.toque || !visibleDeVerdad(o)) continue;

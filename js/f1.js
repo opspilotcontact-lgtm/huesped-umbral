@@ -56,7 +56,7 @@ let sonido = null, largo = null;
 
 // barra de tiza en la mano izquierda
 const barraTiza = new THREE.Mesh(new THREE.CylinderGeometry(0.0055, 0.006, 0.07, 10), new THREE.MeshStandardMaterial({ color: 0xf0ede4, roughness: 1 }));
-barraTiza.rotation.x = Math.PI / 2; barraTiza.position.set(0, -0.01, -0.07);
+barraTiza.rotation.x = Math.PI / 2 - 0.6; barraTiza.position.set(0, 0.0098, -0.0791); // inclinada ~35 grados como un lapiz
 barraTiza.userData.noEnFoto = true;
 const puntaTiza = new THREE.Object3D(); puntaTiza.position.set(0, -0.01, -0.108);
 

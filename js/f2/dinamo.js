@@ -24,7 +24,7 @@ export class Dinamo {
     this.manivela.traverse(o => { o.userData.noEnFoto = true; });
     linterna.add(this.manivela);
     this.asa = new THREE.Object3D(); this.asa.position.set(0.03, -0.03, 0.02); linterna.add(this.asa);
-    manos.registrar(linterna, { radio: 0.07, pos: [0, -0.005, -0.02], rot: [0, 0, 0], alturaApoyo: 0.022 });
+    manos.registrar(linterna, { radio: 0.07, pos: [0, -0.005, -0.02], rot: [0.05, 0, 0], balanceo: 0.4, alturaApoyo: 0.022 });
     manos.registrar(this.asa, {
       radio: 0.045, fijo: true,
       alCoger: m => { this.manoManivela = m; },

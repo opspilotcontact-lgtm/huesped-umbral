@@ -12,7 +12,7 @@ export class Radio {
     this.scene = scene; this.walkie = walkie; this.manos = manos; this.sonido = sonido; this.informe = informe;
     this.carga = 0.3; this.gasta = false; this.hablando = false;
     walkie.userData.nombre = 'walkie';
-    manos.registrar(walkie, { radio: 0.08, pos: [0, -0.09, -0.03], rot: [0, 0, 0], usar: (m, on, t) => this.pulsar(on, t) });
+    manos.registrar(walkie, { radio: 0.08, pos: [0, -0.09, -0.03], rot: [0.3, -0.2, 0.05], balanceo: 0.3, usar: (m, on, t) => this.pulsar(on, t) });
     manos.zona(obj => {
       if (!obj.userData.petaca || obj.userData.gastada) return false;
       if (obj.getWorldPosition(new THREE.Vector3()).distanceTo(walkie.getWorldPosition(new THREE.Vector3())) > 0.25) return false;

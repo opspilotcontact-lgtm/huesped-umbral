@@ -112,7 +112,7 @@ reparto.paginas = PAGS;
 reparto.fabricas.pagina = (texto, n) => {
   const g = crearPaginaSuelta(texto, n);
   hacerPapel(g.userData.papel);
-  manos.registrar(g, { radio: 0.09, plano: true, pos: [0, 0.03, -0.12], rot: [-0.9, 0, 0] });
+  manos.registrar(g, { radio: 0.09, plano: true, pos: [0.02, 0.04, -0.11], rot: [-0.95, -0.15, 0.08] });
   return g;
 };
 reparto.fabricas.pilas = () => manos.registrar(crearPetaca(), { radio: 0.05, pos: [0, -0.02, -0.04] });
@@ -123,11 +123,11 @@ manos.alCoger = (m, obj) => {
   if (!obj.userData.paginaPilar) return;
   if (manos.manos.some(x => x !== m && x.objeto === cuaderno.grupo)) { manos.soltar(m, { sinCaer: true }); cuaderno.guardar(obj); }
   else informe.log(`Coges la ${obj.userData.nombre}`);
-}; manos.registrar(qsl, { radio: 0.07, plano: true, pos: [0, 0.03, -0.09], rot: [-1.0, 0, 0] });
+}; manos.registrar(qsl, { radio: 0.07, plano: true, pos: [0.015, 0.035, -0.09], rot: [-1.05, -0.12, 0.08] });
 
 // barra de tiza: en la mano izquierda cuando está vacía
 const barraTiza = new THREE.Mesh(new THREE.CylinderGeometry(0.0055, 0.006, 0.07, 10), new THREE.MeshStandardMaterial({ color: 0xf0ede4, roughness: 1 }));
-barraTiza.rotation.x = Math.PI / 2; barraTiza.position.set(0, -0.01, -0.07);
+barraTiza.rotation.x = Math.PI / 2 - 0.6; barraTiza.position.set(0, 0.0098, -0.0791); // inclinada ~35 grados como un lapiz, la punta sigue en puntaTiza
 barraTiza.userData.noEnFoto = true;
 const puntaTiza = new THREE.Object3D(); puntaTiza.position.set(0, -0.01, -0.108);
 
@@ -223,7 +223,7 @@ function prepararSuelto(o) {
     hoja.rotation.set(0, 0, 0); hoja.position.set(0, 0, 0);
     o.obj.rotation.x = -Math.PI / 2; o.obj.position.y += 0.002;
     hacerPapel(hoja);
-    manos.registrar(o.obj, { radio: 0.09, plano: true, pos: [0, 0.03, -0.12], rot: [-0.9, 0, 0], alCoger: () => informe.log(`Coges la ${o.nombre}`) });
+    manos.registrar(o.obj, { radio: 0.09, plano: true, pos: [0.02, 0.04, -0.11], rot: [-0.95, -0.15, 0.08], alCoger: () => informe.log(`Coges la ${o.nombre}`) });
   } else if (o.nombre === 'cargador') {
     manos.registrar(o.obj, {
       radio: 0.07, toque: true,
@@ -239,7 +239,7 @@ function prepararSuelto(o) {
 // Cada foto nueva se puede coger, meter en la cubeta, colgar o enviar.
 camaraF.alFoto = foto => {
   manos.registrar(foto, {
-    radio: 0.07, plano: true, pos: [0, 0.035, -0.09], rot: [-1.05, 0, 0],
+    radio: 0.07, plano: true, pos: [0.012, 0.04, -0.09], rot: [-1.1, -0.12, 0.08],
     alCoger: () => { cubeta.sacar(foto); fax.sacar(foto); cuerda.descolgar(foto); },
   });
   foto.userData.alBorrar = () => manos.quitar(foto);
@@ -465,7 +465,7 @@ function crearHistoria() {
     crearPapel: texto => {
       const g = crearPaginaSuelta(texto, 0);
       hacerPapel(g.userData.papel);
-      manos.registrar(g, { radio: 0.09, plano: true, pos: [0, 0.03, -0.12], rot: [-0.9, 0, 0] });
+      manos.registrar(g, { radio: 0.09, plano: true, pos: [0.02, 0.04, -0.11], rot: [-0.95, -0.15, 0.08] });
       g.position.copy(walkie.position).add(new THREE.Vector3(-0.1, 0.004, 0.12)); g.rotation.set(-Math.PI / 2, 0, 0.3);
       scene.add(g);
       informe.log('Aparece una hoja húmeda junto al walkie');
