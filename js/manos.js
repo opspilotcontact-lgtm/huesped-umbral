@@ -167,7 +167,9 @@ export class Manos {
       obj.position.y += nv * dt;
       // se endereza: los objetos quedan como quedarían (la foto plana, el bote de pie)
       const plano = obj.userData.agarre.plano;
-      const objetivo = new THREE.Euler(plano ? -Math.PI / 2 : 0, obj.rotation.y, 0);
+      // YXZ: primero el giro sobre el suelo, luego tumbarlo (si no, un papel girado cae inclinado)
+      const giro = new THREE.Euler().setFromQuaternion(obj.quaternion, 'YXZ').y;
+      const objetivo = new THREE.Euler(plano ? -Math.PI / 2 : 0, giro, 0, 'YXZ');
       obj.quaternion.slerp(new THREE.Quaternion().setFromEuler(objetivo), Math.min(1, dt * 8));
       if (obj.position.y <= suelo) {
         obj.position.y = suelo;

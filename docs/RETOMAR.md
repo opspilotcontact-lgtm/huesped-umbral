@@ -66,7 +66,11 @@ Página `f2.html`. Todo se coge con la mano y se usa con el cuerpo.
 
 Puerta de F2: revelar en la cubeta se siente físico y da miedo, y la foto y el fax se leen bien en la mano. El informe se guarda en `huesped-f2-informe`.
 
-Pendiente (F2b): pilas del walkie, rollo de papel del fax y cuaderno de Pilar como libreta que se hojea.
+F2b (en la misma página, hecha en el ordenador):
+
+- **Cuaderno de Pilar** (`js/f2/cuaderno.js`): está junto al walkie. Al cogerlo se abre y el gatillo pasa la hoja con animación. Empieza con la guarda escrita y los huecos de las páginas arrancadas. Las 6 páginas sueltas (`crearPaginaSuelta`, con el borde roto) se guardan soltándolas encima o cogiéndolas con la otra mano mientras lo sostienes, y quedan en su sitio por número.
+- **Walkie** (`js/f2/radio.js`): se coge y el gatillo es pulsar para hablar (la voz llega en F4). Empieza con la pila al 30 %, que dura 300 s llena y se gasta el triple mientras hablas. Con poca carga, el LED tiembla y suenan chasquidos; a cero se calla. La petaca de 4,5 V se cambia soltándola junto al walkie, y la vieja cae al lado.
+- **Papel del fax**: queda para una sola hoja. Sin papel, la respuesta se queda en memoria («SIN PAPEL»). Al soltar el rollo térmico encima del fax caben 12 hojas más y se imprime lo pendiente.
 
 ## Probar
 
@@ -93,6 +97,7 @@ Pendiente (F2b): pilas del walkie, rollo de papel del fax y cuaderno de Pilar co
 - `visible = undefined` se pinta (three solo oculta con `false`): forzar booleanos con `!!`.
 - `python -m http.server` deja que Chrome cachee los módulos: al probar cambios, servir con `Cache-Control: no-store` o cambiar de puerto.
 - El fax y todo lo temporizado usan el reloj del juego, no `setTimeout`: así `avanzar()` lo prueba entero.
+- Objetos planos al caer: el giro sobre el suelo se calcula en orden YXZ; con XYZ, un papel girado quedaba inclinado.
 - Distancias de la rejilla en Float64: con Float32 el redondeo vuelve a encolar celdas y la cola se desborda (salas «inalcanzables»).
 
 ## Regla

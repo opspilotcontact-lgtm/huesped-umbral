@@ -24,6 +24,9 @@ import { Sal } from './f2/sal.js';
 import { Fax } from './f2/fax.js';
 import { Cuerda } from './f2/cuerda.js';
 import { Dinamo } from './f2/dinamo.js';
+import { Cuaderno, crearPaginaSuelta } from './f2/cuaderno.js';
+import { Radio, crearPetaca, crearRollo } from './f2/radio.js';
+import { PAGINAS } from './reparto.js';
 
 const $ = s => document.querySelector(s);
 const informe = new Informe('huesped-f2-informe', 'F2');
@@ -63,6 +66,7 @@ const tiza = new Tiza(scene, casa);
 const mapa = new Mapa();
 const reparto = new Reparto(scene, casa, mapa, informe, semilla);
 const manos = new Manos(scene, casa);
+const papeles = new Set(); // papeles que se leen con la luz de la linterna (ver hacerPapel)
 let sonido = null, largo = null;
 
 // la cabeza (para el visor de la cámara): sigue a la cámara de la escena
@@ -85,7 +89,23 @@ reparto.fabricas = {
   'saco de sal': () => sal.modelarSaco(),
   cuerda: (a, b) => cuerda.construir(a, b),
 };
-const qsl = crearQSL(); manos.registrar(qsl, { radio: 0.07, plano: true, pos: [0, 0.03, -0.09], rot: [-1.0, 0, 0] });
+const qsl = crearQSL();
+const radio = new Radio({ scene, walkie, manos, sonido: sonidoProxy, informe });
+const cuaderno = new Cuaderno({ manos, sonido: sonidoProxy, informe, paginas: PAGINAS, alPapel: hacerPapel });
+reparto.fabricas.pagina = (texto, n) => {
+  const g = crearPaginaSuelta(texto, n);
+  hacerPapel(g.userData.papel);
+  manos.registrar(g, { radio: 0.09, plano: true, pos: [0, 0.03, -0.12], rot: [-0.9, 0, 0] });
+  return g;
+};
+reparto.fabricas.pilas = () => manos.registrar(crearPetaca(), { radio: 0.05, pos: [0, -0.02, -0.04] });
+reparto.fabricas['rollo del fax'] = () => manos.registrar(crearRollo(), { radio: 0.11, pos: [0, -0.03, -0.05] });
+// coger una página mientras la otra mano sostiene el cuaderno: va dentro
+manos.alCoger = (m, obj) => {
+  if (!obj.userData.paginaPilar) return;
+  if (manos.manos.some(x => x !== m && x.objeto === cuaderno.grupo)) { manos.soltar(m, { sinCaer: true }); cuaderno.guardar(obj); }
+  else informe.log(`Coges la ${obj.userData.nombre}`);
+}; manos.registrar(qsl, { radio: 0.07, plano: true, pos: [0, 0.03, -0.09], rot: [-1.0, 0, 0] });
 
 // barra de tiza: en la mano izquierda cuando está vacía
 const barraTiza = new THREE.Mesh(new THREE.CylinderGeometry(0.0055, 0.006, 0.07, 10), new THREE.MeshStandardMaterial({ color: 0xf0ede4, roughness: 1 }));
@@ -133,6 +153,8 @@ function colocarWalkie(t) {
     sal.bote.position.copy(walkie.position).addScaledVector(lado, -0.16); scene.add(sal.bote);
     qsl.position.copy(walkie.position).addScaledVector(lado, 0.14).add(new THREE.Vector3(0, 0.001, 0.04));
     qsl.rotation.set(-Math.PI / 2, 0, walkie.rotation.y + 0.2); scene.add(qsl);
+    cuaderno.grupo.position.copy(walkie.position).addScaledVector(lado, 0.05).add(new THREE.Vector3(0, 0, 0.2));
+    cuaderno.grupo.rotation.set(0, walkie.rotation.y - 0.15, 0); scene.add(cuaderno.grupo);
     hacerPapel(qsl.children[0]);
   }
 }
@@ -167,7 +189,7 @@ function empezarNoche(t) {
   reparto.repartir(tiza.umbrales());
   for (const o of reparto.objetos) prepararSuelto(o);
   tApagon = t;
-  dinamo.gasta = true;
+  dinamo.gasta = true; radio.gasta = true;
   sonido?.apagarZumbido(1.6);
   if (largo) { largo.auto = true; largo.tProximo = 10; }
   informe.log(`Empieza la noche: apagón en 20 s. ${tiza.umbrales().length} umbrales marcados`);
@@ -175,7 +197,7 @@ function empezarNoche(t) {
 
 // Lo pequeño del reparto se coge: las páginas del cuaderno se leen en la mano, los cargadores se meten en la cámara.
 function prepararSuelto(o) {
-  if (o.nombre.startsWith('página')) {
+  if (o.nombre.startsWith('página') && !o.obj.userData.agarre) {
     const hoja = o.obj.children[0];
     hoja.rotation.set(0, 0, 0); hoja.position.set(0, 0, 0);
     o.obj.rotation.x = -Math.PI / 2; o.obj.position.y += 0.002;
@@ -209,7 +231,6 @@ fax.alRecibir = () => { vibrar('left', 0.3, 80); hacerPapel(fax.hojas.at(-1).mal
 dinamo.alOirse = pos => largo?.oir(pos, 0.3, 'la manivela', cabeza);
 
 // Papeles (hoja del fax, páginas, tarjeta): se leen con la misma luz que las fotos, la de la linterna.
-const papeles = new Set();
 function hacerPapel(malla) {
   const m = malla.material;
   m.emissive = new THREE.Color(0xffffff); m.emissiveMap = m.map; m.emissiveIntensity = 0; m.needsUpdate = true;
@@ -252,6 +273,7 @@ function pintarPanel() {
     cubeta.texto().slice(0, 44),
     `${sal.texto()} · ${dinamo.texto()}`.slice(0, 44),
     fax.texto().slice(0, 44),
+    `${radio.texto()} · cuaderno ${cuaderno.tiene.size}/6`,
     largo ? largo.texto().slice(0, 44) : 'Largo: —',
     fase === 'tiza' ? 'X: empezar la noche' : `Oscuridad ${Math.round(U.uOscuridad.value * 100)} % (A)`,
   ]);
@@ -307,6 +329,8 @@ function bucle(_, frame, dtFijo) {
     sal.actualizar(t, dt, p => manos.apoyo(p));
     fax.actualizar(t, dt);
     cuerda.actualizar(t, dt);
+    cuaderno.actualizar(t, dt);
+    radio.actualizar(t, dt);
     secarEnMano(t, dt);
     alumbrarPapeles();
   }
@@ -314,7 +338,6 @@ function bucle(_, frame, dtFijo) {
   dinamo.actualizar(t, dt, { forzarGiro: teclas.has('KeyC') ? 1.6 : 0 });
   actualizarLuz(linterna, ojo, t);
   esfera.position.copy(cabeza);
-  animarWalkie(walkie, t);
   camara.actualizar(t);
   if (t - tPanel > 0.5 && panel.mesh.visible && modo) { pintarPanel(); tPanel = t; }
   renderer.render(scene, cam);

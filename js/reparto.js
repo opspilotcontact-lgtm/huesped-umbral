@@ -3,7 +3,7 @@
 // Lo demás cae en habitaciones distintas en cada partida, y nada aparece a la vista: surge cuando no miras.
 import * as THREE from 'three';
 
-const PAGINAS = [
+export const PAGINAS = [
   'Agua y sal. Sin sal no sale. Mecer despacio, como una cuna.',
   'Los ojos: cerrados, duerme. Abiertos, mira. Si mira, no pases.',
   'Los dedos son lo que le falta. Con cuatro, no apartes la vista.',
@@ -58,9 +58,9 @@ export class Reparto {
       ['saco de sal', this.fabricas['saco de sal']?.() || crearCaja(0.26, 0.34, 0.12, 0xcfc6b4, 'SAL GORDA 3 kg'), s => true],
       ['cargador', crearCaja(0.1, 0.02, 0.1, 0x3a3226, 'CARGADOR 10'), s => s !== m.puesto],
       ['cargador', crearCaja(0.1, 0.02, 0.1, 0x3a3226, 'CARGADOR 10'), s => true],
-      ['pilas', crearCaja(0.07, 0.065, 0.025, 0x7a2a1f, 'PETACA 4,5 V'), s => s !== m.puesto],
-      ['rollo del fax', crearCaja(0.24, 0.1, 0.1, 0xe7dfcc, 'PAPEL TÉRMICO'), s => s !== m.fax],
-      ...PAGINAS.map((t, i) => [`página ${i + 1} del cuaderno`, crearPagina(t, i + 1), s => true]),
+      ['pilas', this.fabricas.pilas?.() || crearCaja(0.07, 0.065, 0.025, 0x7a2a1f, 'PETACA 4,5 V'), s => s !== m.puesto],
+      ['rollo del fax', this.fabricas['rollo del fax']?.() || crearCaja(0.24, 0.1, 0.1, 0xe7dfcc, 'PAPEL TÉRMICO'), s => s !== m.fax],
+      ...PAGINAS.map((t, i) => [`página ${i + 1} del cuaderno`, this.fabricas.pagina?.(t, i + 1) || crearPagina(t, i + 1), s => true]),
     ];
     const pool = otras.length ? otras : salas;
     let ultima = null;

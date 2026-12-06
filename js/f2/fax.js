@@ -12,6 +12,8 @@ export class Fax {
     this.scene = scene; this.manos = manos; this.sonido = sonido; this.informe = informe;
     this.numero = numero; this.marcado = ''; this.ultimo = '';
     this.estado = 'LISTO'; this.doc = null; this.hojas = [];
+    this.papel = 1;            // hojas que quedan en el rollo de dentro: la segunda respuesta ya no cabe
+    this.pendiente = null;
     this.t = 0; this.cola = []; // reloj del juego: lo que pasa dentro de x segundos
     this.grupo = this.modelar();
     this.pantalla('LISTO');
@@ -20,6 +22,12 @@ export class Fax {
       if (!obj.userData.esFoto || this.doc || this.ocupado) return false;
       if (obj.getWorldPosition(new THREE.Vector3()).distanceTo(this.ranura.getWorldPosition(new THREE.Vector3())) > 0.16) return false;
       this.meter(obj); return true;
+    });
+    // el rollo nuevo: se suelta encima del fax
+    manos.zona(obj => {
+      if (!obj.userData.rollo) return false;
+      if (obj.getWorldPosition(new THREE.Vector3()).distanceTo(this.grupo.getWorldPosition(new THREE.Vector3()).setY(this.grupo.position.y + 0.12)) > 0.3) return false;
+      this.cargarRollo(obj); return true;
     });
     this.alEnviar = null; this.alRecibir = null;
   }
@@ -170,8 +178,27 @@ export class Fax {
     }
   }
 
+  cargarRollo(rollo) {
+    this.manos.quitar(rollo); rollo.removeFromParent();
+    this.papel = 12;
+    const p = this.grupo.getWorldPosition(new THREE.Vector3());
+    this.sonido?.sonar('pinza', p, { vol: 0.5, tono: 0.5 });
+    this.luego(0.4, () => this.sonido?.sonar('pinza', p, { vol: 0.5, tono: 0.8 }));
+    this.informe.log('Rollo de papel nuevo en el fax');
+    if (this.pendiente) { const t = this.pendiente; this.pendiente = null; this.pantalla('PAPEL OK', 'RECIBIENDO'); this.luego(1.5, () => this.recibir(t)); }
+    else this.pantalla('PAPEL OK');
+  }
+
   // Tomás contesta: hoja de papel térmico, tramada, con su letra
   recibir(texto) {
+    if (this.papel <= 0) {
+      this.pendiente = texto;
+      this.pantalla('SIN PAPEL', 'MENSAJE EN MEMORIA');
+      this.sonido?.sonar('error', this.grupo.getWorldPosition(new THREE.Vector3()).setY(0.2), { vol: 0.5, variante: false });
+      this.informe.log('Fax: llega una respuesta pero no queda papel. Busca el rollo');
+      return;
+    }
+    this.papel--;
     const pos = this.grupo.getWorldPosition(new THREE.Vector3()).setY(0.2);
     this.sonido?.sonar('tono', pos, { vol: 0.5, tono: 1.3, variante: false });
     this.luego(1.8, () => this.sonido?.sonar('tono', pos, { vol: 0.5, tono: 1.3, variante: false }));
@@ -203,7 +230,7 @@ export class Fax {
     });
   }
 
-  texto() { return `Fax: ${this.estado}${this.marcado ? ' · ' + formato(this.marcado) : ''}${this.doc ? ' · doc' : ''}`; }
+  texto() { return `Fax: ${this.pendiente ? 'SIN PAPEL' : this.estado} · papel ${this.papel}${this.marcado ? ' · ' + formato(this.marcado) : ''}${this.doc ? ' · doc' : ''}`; }
 }
 
 function formato(n) { return n.replace(/^(\d{3})(\d{0,2})(\d{0,2})(\d{0,2})/, (m, a, b, c, d) => [a, b, c, d].filter(Boolean).join(' ')); }
