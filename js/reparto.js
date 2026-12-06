@@ -99,7 +99,7 @@ export class Reparto {
     if (!activo) return;
     const fr = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camara.projectionMatrix, camara.matrixWorldInverse));
     for (const o of this.objetos) {
-      if (o.aparecido) continue;
+      if (o.aparecido || (this.permitir && !this.permitir(o.nombre))) continue; // F4: nada antes de que la historia lo pida
       const lejos = o.obj.position.distanceTo(ojo) > 1.3;
       if (lejos && !fr.containsPoint(o.obj.position)) { o.obj.visible = true; o.aparecido = true; }
     }

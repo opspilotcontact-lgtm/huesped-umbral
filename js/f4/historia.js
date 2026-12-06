@@ -4,9 +4,30 @@
 // Todo va por eventos del juego, con tiempos de respaldo para que la noche no se quede atascada.
 import * as THREE from 'three';
 import { HORAS, FAXES, HOJA_HUMEDA } from './guion.js';
+import { Pista } from './pista.js';
 
 const MIN = 60;
 const HAB_ROL = { dormitorio: 'dormitorio', baño: 'bano', bano: 'bano', cocina: 'cocina', salón: 'salon', salon: 'salon', pasillo: 'pasillo' };
+const ORDEN = { espera: 0, contacto: 1, indicativo: 2, tiza: 3, apagon: 4, rastro: 5, caida: 6, cierre: 7, apagar: 8, amanecer: 9, linea: 9 };
+
+// «Tomás repite»: las frases que dicen qué hacer ahora. Si pulsas el botón y sueltas sin hablar, o te quedas un
+// minuto sin avanzar, Tomás repite la última que dijo (la misma toma grabada). Una vez cada 45 s como mucho.
+const INSTRUCCIONES = new Set(['T02', 'T03', 'T07', 'T08', 'T09', 'T10', 'T12b', 'T13', 'T15', 'T16', 'A01', 'A02',
+  'R01', 'R02', 'R03', 'R05', 'T19', 'T24', 'N01', 'A03', 'T31', 'A04', 'T34']);
+const REPITE_CADA = 45, QUIETO = 60;
+const FASES_REPITE = new Set(['contacto', 'indicativo', 'tiza', 'apagon', 'rastro', 'cierre']);
+
+// El parte: en cada paso de la noche el fax imprime una hoja corta con lo que toca, de puño y letra de Tomás.
+// La primera (la tiza) está ya en la mesa del puesto: el fax no llega a la casa hasta el apagón.
+const PARTES = {
+  tiza: 'Con la tiza, una raya en el marco de cada puerta. Por dentro, de arriba abajo.\nLuego las ventanas, y el espejo grande si lo hay.\nY una cruz en la pared, junto al grifo. T.',
+  camara: 'Busca la cámara de Pilar donde se guardan las cosas que no se usan.\nAgáchate y mira debajo. T.',
+  cubeta: 'Coge la sal de tu mesa y ve a la cubeta del lavabo, junto a la cruz.\nAgua hasta la mitad, un puñado de sal y la foto dentro.\nMécela despacio. T.',
+  fotos: 'Antes de entrar en un cuarto, mira por el visor. Si ves algo, foto.\nRevélala, sécala y mándamela por el fax.\nEl número está en mi tarjeta, junto a la radio. T.',
+  pila: 'Si se te va la radio, son las pilas.\nHay una petaca de 4,5 en algún cajón. Déjala junto a la radio. T.',
+  ultimo: 'Todo sellado. Hazle una foto al último y mándamela. T.',
+  apagar: 'Apaga la radio ya. Aunque te llame con mi voz. T.',
+};
 
 export class Historia {
   // j: lo que el juego expone (cabeza, dirOjo, sala, puesto, walkieColocado, mapa, empezarNoche, crearPapel, vibrar, U)
@@ -30,6 +51,15 @@ export class Historia {
     fax.respuestaDe = foto => this.respuestaDe(foto);
     fax.alSinPapel = () => this.una('T50', () => this.decir('T50'));
     fax.alArrancar = h => this.alArrancar(h);
+    emisora.alMudo = () => this.pedirRepeticion('pulsas sin hablar');
+    // guía: lo que Tomás repite, los partes del fax, la pista de luz y lo que aparece en el puesto
+    this.instruccion = null; this.tRepite = -99; this.nQuieto = 0; this.tProgreso = 0; this.firma = '';
+    this.parteDebido = null; this.textosParte = new Set(); this.tRecibe = -99;
+    this.porAparecer = new Set();
+    this.pista = new Pista(j.scene);
+    // las hojas de Tomás tapan el parte que nadie ha cogido (el parte viejo ya no vale)
+    const recibir = fax.recibir.bind(fax);
+    fax.recibir = c => { if (!c?.parte) this.retirarPartes(); this.tRecibe = this.t; return recibir(c); };
     const cambiar = radio.cambiarPila.bind(radio);
     radio.cambiarPila = nueva => { cambiar(nueva); this.alPila(); };
     document.addEventListener('visibilitychange', () => { if (!document.hidden && this.fase !== 'espera' && this.t - (this.tOculto || 0) > 5) this.decir('T40'); else if (document.hidden) this.tOculto = this.t; });
@@ -42,6 +72,7 @@ export class Historia {
   decir(codigo, op = {}) {
     const p = this.emisora.decir(codigo, op);
     const l = typeof codigo === 'string' ? codigo : codigo.codigo;
+    if (INSTRUCCIONES.has(l) && !op.repite) { if (l !== this.instruccion) this.nQuieto = 0; this.instruccion = l; this.tProgreso = this.t; }
     p.then(r => {
       if (!r.oido) return;
       if (/^F/.test(l)) this.ultimaFalsa = this.t;
@@ -97,7 +128,7 @@ export class Historia {
   }
   alClics(n) {
     if (this.ultimaFalsa > this.ultimaVerdad && this.t - this.ultimaFalsa < 15 && this.hecho.has('pilaNueva')) return this.contestaFalsa();
-    const k = this.esperaClic; if (!k) return;
+    const k = this.esperaClic; if (!k) return this.pedirRepeticion(`${n} clic${n > 1 ? 's' : ''}`);
     this.esperaClic = null;
     if (k.espera && !k.espera.includes(n)) this.decir('K06');
     k.luego?.();
@@ -134,6 +165,7 @@ export class Historia {
       this.decir('T17'); this.decir('R01');
     });
     if (obj === this.sal.bote && this.fase !== 'espera') this.una('T25', () => this.decir('T25'));
+    if (this.pilar && obj === this.pilar) this.hecho.add('pilarCogida');
     if (obj.userData?.esFoto) {
       const e = obj.userData.estado;
       if (e.mojada > 0.3) this.una('R05', () => this.decir('R05'));
@@ -152,6 +184,7 @@ export class Historia {
   }
   alArrancar(h) {
     if (h.texto === FAXES.FX1) this.hecho.add('FX1leido');
+    if (h.texto === FAXES.FX4) this.hecho.add('FX4leido');
     if (h.texto === FAXES.FX5) this.una('caboSuelto', () => this.luego(3, () => { const f = this.fotoCaboSuelto(); this.camaraF.expulsar(f, this.t); this.camaraF.alFoto?.(f); this.informe.log('FINAL · amanecer: la cámara expulsa una foto más'); }));
   }
   alConectar(conDoc) {
@@ -261,6 +294,7 @@ export class Historia {
         break;
     }
     this.ambiente(t);
+    this.guia(t, dt);
     // sacudir una foto sin revelar: T43
     if (this.hecho.has('camara')) for (const m of this.manos.manos) {
       const o = m.objeto;
@@ -321,6 +355,7 @@ export class Historia {
   empezarCaida() {
     if (this.fase === 'caida') return;
     this.fase = 'caida'; this.tCaida = this.t;
+    this.instruccion = null; // lo que dijo en el 7 ya no vale: ahora en el 7 habla el otro
     this.radio.carga = Math.max(this.radio.carga, 0.6); this.radio.gasta = false;
     this.informe.log('Historia: LA CAÍDA (minuto 20)');
     this.j.crearPapel(HOJA_HUMEDA);
@@ -529,6 +564,144 @@ export class Historia {
     f.userData.lienzo = n; f.userData.esFoto = true;
     return f;
   }
+
+  // ---------- la guía: que nadie se quede sin saber qué toca ----------
+  guia(t, dt) {
+    const j = this.j;
+    // lo del puesto sale cuando la historia lo nombra, y solo cuando no lo miras (como lo del reparto)
+    this.puestoPorFases();
+    for (const o of this.porAparecer) {
+      const v = o.getWorldPosition(new THREE.Vector3()).sub(j.cabeza), d = v.length();
+      if (d > 3 || v.dot(j.dirOjo) < d * 0.5) { o.visible = true; this.porAparecer.delete(o); }
+    }
+    // la pista de luz sobre lo que toca usar
+    const obj = this.fase === 'espera' ? null : this.objetivo();
+    this.pista.poner(obj || null);
+    this.pista.actualizar(t, dt, j.cabeza);
+    // el parte del fax
+    this.partes();
+    if (t - (this.tParte ?? -9) > 1) { this.tParte = t; this.intentarParte(); }
+    // un minuto sin que cambie nada: Tomás repite lo último que pidió (dos veces por frase, como mucho)
+    if (t - (this.tFirma ?? -9) > 0.5) {
+      this.tFirma = t;
+      const firma = [this.fase, this.hecho.size, this.tiza.umbrales().length, this.sal.sellados.size, this.envios, obj?.uuid, ...this.manos.manos.map(m => m.objeto?.uuid)].join('|');
+      if (firma !== this.firma) { this.firma = firma; this.tProgreso = t; }
+    }
+    if (t - this.tProgreso > QUIETO && this.nQuieto < 2 && this.fase !== 'contacto' && this.repetir('un minuto sin avanzar')) this.nQuieto++;
+  }
+
+  pedirRepeticion(motivo) { return this.repetir(motivo); }
+  repetir(motivo) {
+    const em = this.emisora;
+    const c = this.instruccion || (this.fase === 'contacto' ? 'T02' : null);
+    if (!c || !FASES_REPITE.has(this.fase) || this.t - this.tRepite < REPITE_CADA) return false;
+    if (em.ocupada() || !em.encendido || this.radio.carga <= 0 || this.esperaClic) return false;
+    if (this.ultimaFalsa > this.ultimaVerdad && this.t - this.ultimaFalsa < 15) return false;
+    this.tRepite = this.t; this.tProgreso = this.t;
+    if (c === 'T02') this.hecho.add('T02');
+    this.informe.log(`Tomás repite ${c} (${motivo})`);
+    this.decir(c, { repite: true });
+    return true;
+  }
+
+  // Lo que toca usar ahora (la pista de luz). null: nada en concreto.
+  objetivo() {
+    const o = this.j.objetos, h = k => this.hecho.has(k), rep = n => this.j.reparto(n);
+    const enMano = this.manos.manos.map(m => m.objeto).filter(Boolean);
+    const foto = enMano.find(x => x.userData.esFoto && !x.userData.dePilar);
+    switch (this.fase) {
+      case 'contacto': case 'indicativo': return o.walkie;
+      case 'tiza': return h('T09') ? null : o.tiza;
+      case 'apagon': return this.tFX1 && !h('FX1leido') ? o.fax : null;
+      case 'rastro': {
+        if (h('pila') && !h('pilaNueva')) return rep('pilas');
+        if (this.fax.pendiente) return rep('rollo del fax');
+        if (!h('FX1leido') && !h('FX1')) return o.fax;
+        if (!h('camara')) return o.camara;
+        if (!h('T18')) {
+          // la foto de Pilar: cogerla, la sal de la mesa, la cubeta
+          const p = this.pilar, c = this.cubeta;
+          if (p && !h('pilarCogida')) return p;
+          if (c.foto === p || c.salinidad >= 0.3 || c.nivel < 0.01 || enMano.includes(o.sal)) return o.cubeta;
+          return o.sal;
+        }
+        if (foto) { const e = foto.userData.estado; return e.sal < 0.3 ? o.cubeta : e.mojada < 0.3 ? o.fax : rep('cuerda'); }
+        if (!this.envios && !enMano.includes(o.camara)) return o.camara;
+        return null;
+      }
+      case 'caida': return h('T31') && !h('FX4leido') ? o.fax : null;
+      case 'cierre':
+        if (!this.cierreHecho) return h('T31') && !h('FX4leido') ? o.fax : o.sal;
+        return this.fotoFinal ? o.fax : o.camara;
+      case 'apagar': return o.walkie;
+    }
+    return null;
+  }
+
+  // F4: lo del reparto no sale antes de que la historia llegue a la fase que lo pide
+  permitido(nombre) {
+    const f = ORDEN[this.fase] ?? 0, h = k => this.hecho.has(k);
+    if (f >= ORDEN.caida) return true;
+    if (nombre === 'cámara' || nombre.startsWith('página')) return f >= ORDEN.rastro;
+    if (nombre === 'cargador') return h('camara');
+    if (nombre === 'cubeta' || nombre === 'saco de sal') return h('camara') || h('T24');
+    if (nombre === 'cuerda') return h('R05') || h('T18');
+    if (nombre === 'pilas') return h('pila');
+    if (nombre === 'rollo del fax') return h('T50') || this.envios >= 2 || this.fax.papel <= 0;
+    return true; // el fax: ya lo nombró en la tiza (T11)
+  }
+
+  // El puesto se completa según avanza la noche: el parte de la tiza, el cuaderno de Pilar (T16), la tarjeta con
+  // el número (T19 o N01) y la sal (R01, al coger la cámara)
+  puestoPorFases() {
+    const o = this.j.objetos, f = ORDEN[this.fase] ?? 0, h = k => this.hecho.has(k);
+    if (f >= ORDEN.tiza && this.j.walkieColocado) this.una('ver:parte', () => {
+      const g = this.j.ponerParte?.({ texto: PARTES.tiza, cabecera: this.cabeceraParte() });
+      if (g) { g.visible = false; this.porAparecer.add(g); this.informe.log('Parte de Tomás en la mesa: la tiza'); }
+    });
+    const ver = (clave, obj, cond) => { if (cond && obj) this.una('ver:' + clave, () => { if (!obj.visible) this.porAparecer.add(obj); }); };
+    ver('cuaderno', o.cuaderno, f >= ORDEN.rastro);
+    ver('qsl', o.qsl, h('T18') || h('N01') || f >= ORDEN.caida);
+    ver('sal', o.sal, h('camara') || h('T24') || f >= ORDEN.caida);
+  }
+
+  partes() {
+    const h = k => this.hecho.has(k), f = this.fase;
+    const vale = {
+      camara: f === 'rastro' && (h('FX1leido') || h('FX1')) && !h('camara'),
+      cubeta: f === 'rastro' && h('camara') && !h('T18'),
+      fotos: f === 'rastro' && h('T18') && !(h('pila') && !h('pilaNueva')),
+      pila: f === 'rastro' && h('pila') && !h('pilaNueva'),
+      ultimo: f === 'cierre' && this.cierreHecho && !this.fotoFinal,
+      apagar: f === 'apagar',
+    };
+    for (const k in vale) if (vale[k]) this.una('parte:' + k, () => { this.parteDebido = { clave: k, texto: PARTES[k] }; });
+    if (this.parteDebido && !vale[this.parteDebido.clave]) this.parteDebido = null; // el que ya no toca no se imprime
+  }
+  intentarParte() {
+    const p = this.parteDebido, fax = this.fax;
+    if (!p || !fax.grupo.parent || fax.papel <= 0 || fax.pendiente || fax.ocupado || this.t - this.tRecibe < 12) return;
+    // una hoja de Tomás sin arrancar se lee antes: el parte espera (hasta 2 min; luego sale encima)
+    const colgadas = fax.hojas.filter(h => h.malla.parent === h.pivote && !this.textosParte.has(h.texto));
+    if (colgadas.some(h => h.k < 1) || (colgadas.length && this.t - this.tRecibe < 120)) return;
+    for (const h of colgadas) { h.pivote.position.y -= 0.003; h.pivote.position.z += 0.004; } // la vieja, empujada hacia la bandeja
+    this.retirarPartes();
+    fax.papel++; // el parte no gasta el rollo de la historia (FX1 y tres respuestas, luego T50)
+    this.textosParte.add(p.texto);
+    fax.recibir({ texto: p.texto, cabecera: this.cabeceraParte(), parte: true });
+    this.parteDebido = null;
+    this.informe.log(`Parte en el fax: ${p.clave}`);
+  }
+  // el parte que nadie ha arrancado se quita cuando llega otro (o una hoja de Tomás)
+  retirarPartes() {
+    const fax = this.fax;
+    for (const h of [...fax.hojas]) {
+      if (!this.textosParte.has(h.texto) || h.malla.parent !== h.pivote) continue;
+      h.ruido?.parar?.(); this.manos.quitar(h.malla); h.pivote.removeFromParent();
+      fax.hojas.splice(fax.hojas.indexOf(h), 1);
+    }
+  }
+  cabeceraParte() { const d = new Date(); return `PARTE · ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; }
 
   texto() { return `Historia: ${this.fase} · min ${this.min().toFixed(1)} · falsas ${this.falsas}/3${this.orden ? ` · cierre ${this.paso}/${this.orden.length}` : ''}`; }
 }

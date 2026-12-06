@@ -29,6 +29,7 @@ export class Emisora {
     this.alClics = null;       // (n)
     this.alGritar = null;      // () hablas alto sin pulsar
     this.alCanal = null;       // (canal)
+    this.alMudo = null;        // (duracion) pulsas un rato y sueltas sin hablar
     this.indicativo = null;    // AudioBuffer con tu voz (los primeros 3 s que dices)
     this.pulsando = false; this.tPulso = 0; this.clics = 0; this.tUltimoClic = -9;
     this.vozDetectada = 0; this.vozAlta = 0;
@@ -230,6 +231,7 @@ export class Emisora {
       }
       if (voz) { this.alHablado?.({ duracion: dur, durante: this.pisando ? this.actual?.codigo : null }); this.informe.log(`Hablas por el walkie (${dur.toFixed(1)} s)`); }
       else if (dur < 0.45) { this.clics++; this.tUltimoClic = this.t; }
+      else this.alMudo?.(dur); // pulsado un rato sin decir nada (solo con micro)
       this.pisando = false;
     }
   }
