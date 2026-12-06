@@ -2,6 +2,7 @@
 // Sobre la geometría escaneada (planos y mallas) el cono se deforma como una linterna real;
 // donde no hay geometría, una esfera alrededor de la cabeza hace una aproximación a 2,6 m.
 import * as THREE from 'three';
+import { UH, GLSL_HUECOS } from './puertas.js';
 
 // Uniformes compartidos por todos los trozos del velo: se actualizan una vez por fotograma.
 export const U = {
@@ -54,6 +55,7 @@ void main(){
 }`;
 
 const FRAG = /* glsl */`
+${GLSL_HUECOS}
 uniform vec3 uLuzPos, uLuzDir, uLuzDer, uLuzArr, uCam, uFlashPos;
 uniform float uCosIn, uCosOut, uTanOut, uCarga, uOscuridad, uFlash, uTiempo;
 uniform sampler2D uCookie;
@@ -62,6 +64,8 @@ varying vec3 vMundo; varying vec3 vNormal;
 float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233))) * 43758.5453); }
 void main(){
   vec3 P = vMundo;
+  // por el hueco de una puerta marcada se ve la oscuridad de la habitación de al lado
+  if (uEsfera < 0.5 && enHueco(vMundo)) discard;
   if (uEsfera > 0.5) P = uCam + normalize(vMundo - uCam) * 2.6;
   vec3 L = P - uLuzPos; float d = length(L); vec3 l = L / max(d, 1e-4);
   float c = dot(l, uLuzDir);
@@ -89,7 +93,7 @@ void main(){
 
 export function materialVelo(esfera = false) {
   return new THREE.ShaderMaterial({
-    uniforms: { ...U, uEsfera: { value: esfera ? 1 : 0 } },
+    uniforms: { ...U, ...UH, uEsfera: { value: esfera ? 1 : 0 } },
     vertexShader: VERT,
     fragmentShader: FRAG,
     transparent: true,

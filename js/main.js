@@ -225,7 +225,7 @@ function entrarEscritorio() {
   manoFoto = cam; camara.luzMin = 0.7;
   cam.add(panel.mesh); panel.mesh.position.set(0.17, 0.11, -0.3); panel.mesh.visible = false;
   tInicio = reloj.elapsedTime; origen.set(0, 0, 0);
-  informe.log('Modo ordenador con casa falsa (2 habitaciones + pasillo)');
+  informe.log('Modo ordenador con casa falsa (3 habitaciones + pasillo)');
   renderer.domElement.addEventListener('click', () => {
     if (document.pointerLockElement !== renderer.domElement) renderer.domElement.requestPointerLock();
     else hacerFoto(linterna, reloj.elapsedTime);

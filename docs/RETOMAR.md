@@ -18,6 +18,32 @@ Si 3 o 4 fallan, el motor pasa a app nativa con el Spatial SDK de Meta (ver doc,
 
 Nota: en F0 la foto se revela sola en la mano (solo se prueba si se ve real). En el diseño final se revela en una cubeta con agua y sal sobre el lavabo, se seca sacudiéndola o tendiéndola y se manda por fax marcando el número (doc, sección «Mecánicas»; frases R/N/K en la pestaña Guion).
 
+## F1 · La casa (hecha en el ordenador, falta probar en las gafas)
+
+Página `f1.html` (enlace desde la portada de F0). Qué hace:
+
+- **Tiza** (`js/tiza.js`): gatillo izquierdo tocando la pared real. El trazo se pega al plano escaneado, suelta polvo, rasca y vibra. Al apartar la mano la marca se lee: puerta (llega al suelo y mide más de 1,3 m), ventana o cruz (menos de 45 cm).
+- **Huecos** (`js/puertas.js`): cada puerta o ventana marcada abre un hueco en el velo y en los oclusores de la pared. Sin marcar, las paredes tapan; marcada, se ve la oscuridad de la sala de al lado y lo que haya en ella.
+- **Oclusores** (`js/planos.js`, `Casa(scene, { ocluir: true })`): las paredes escaneadas solo escriben profundidad. Lo virtual detrás de una pared real no se ve.
+- **Mapa** (`js/mapa.js`): rejilla de 15 cm. Las paredes bloquean salvo en las puertas marcadas, y las puertas separan habitaciones. Roles: puesto (donde está el walkie), fax (la más lejana andando), agua (la de la cruz) y pasillo (estrecha, con 2 puertas o más). Rutas andando y cuántas paredes hay entre dos puntos.
+- **Sonido** (`js/sonido.js`): todo sintetizado y con HRTF: pasos descalzos, roce, puerta que cruje, respiración, uñas, golpe y tiza. Con una pared de por medio se filtra a 720 Hz; con dos, a 380 Hz. El eco depende del área de tu sala y el zumbido de la casa se corta en el apagón.
+- **El Largo provisional** (`js/largo.js`):
+  - Asomo en orden: dedos que rodean la jamba y quedan sobre tu pared, ojos, cara ladeada y medio cuerpo. Avanza cuando no miras. Si lo miras menos de 2 s, se queda quieto; entre 2 y 6 s, retrocede. La linterna medio segundo o el flash lo esconden.
+  - Duerme en un umbral y solo sale en las fotos, de pie al otro lado y con los ojos abiertos o cerrados.
+  - Pasos en la sala de al lado, solo donde hay pared de por medio, y pasos que te siguen 1,9 m por detrás y paran cuando paras.
+  - IA provisional: duerme entre 25 y 50 s y se cambia de umbral; si llega a una puerta de tu sala, a veces se asoma.
+- **Reparto** (`js/reparto.js`, semilla en `?semilla=`):
+  - Fijos: el fax contra la pared más lejana de su sala, la cubeta sobre el lavabo junto a la cruz y la cuerda con pinzas cruzando el pasillo.
+  - Repartidos: cámara, sal, cargadores, pilas, rollo y las 6 páginas del cuaderno. Aparecen tras el apagón y solo cuando no los miras.
+- Controles en las gafas:
+  - Mano izquierda: gatillo = tiza; X = empezar la noche (después, forzar un asomo); Y = pasos tras la pared; grip = te siguen.
+  - Mano derecha: gatillo = foto; A = oscuridad; B = panel.
+- En el ordenador:
+  - Botón derecho = tiza, M = marcas automáticas, N = noche, P/O/I = asomo, pasos y te siguen.
+  - `__f1.avanzar(seg)` avanza el bucle a mano; Chrome frena la pestaña en las pruebas automáticas.
+
+Puerta de F1: un asomo convincente en tu puerta y pasos creíbles al otro lado de una pared. El informe se guarda en `huesped-f1-informe`.
+
 ## Probar
 
 - En el PC: `python servir_lan.py --local` → http://127.0.0.1:18765 → «Probar en el ordenador».
@@ -30,7 +56,7 @@ Nota: en F0 la foto se revela sola en la mano (solo se prueba si se ve real). En
 - `js/planos.js`: casa escaneada. Cada trozo: sombra (ShadowMaterial), velo y material gris para las fotos.
 - `js/foto.js`: cámara instantánea. Render a 512 px desde el mando, película (grano, viñeteado, borde químico, revelado en 20 s). La foto solo se ve si la ilumina la linterna.
 - `js/walkie.js`: walkie y linterna provisionales.
-- `js/escritorio.js`: casa falsa (2 habitaciones + pasillo) para probar sin gafas.
+- `js/escritorio.js`: casa falsa (puesto, pasillo, baño y la del fax) para probar sin gafas. Las paredes con puerta son un solo plano, como en las gafas.
 - `js/hud.js`: panel de la muñeca izquierda (botón B) e informe.
 
 ## Trampas encontradas
@@ -39,6 +65,9 @@ Nota: en F0 la foto se revela sola en la mano (solo se prueba si se ve real). En
 - `ShapeUtils.triangulateShape` puede devolver triángulos mirando a -Y: se corrige el orden para que coincidan con la normal, si no la luz los deja negros.
 - `ShadowMaterial` con `depthWrite` tapaba el velo en bordes y dinteles: va sin escribir profundidad.
 - Pestaña en segundo plano: Chrome frena el bucle, no es un fallo.
+- Cadenas GLSL con saltos de línea: escribirlas con plantillas de texto (backticks); un `'...
+...'` partido rompe el módulo entero.
+- Distancias de la rejilla en Float64: con Float32 el redondeo vuelve a encolar celdas y la cola se desborda (salas «inalcanzables»).
 
 ## Regla
 

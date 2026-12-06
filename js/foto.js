@@ -69,7 +69,12 @@ export class Camara {
     rt.isXRRenderTarget = true; // evita compilar otra variante de cada shader (tirón en Quest)
     const r = this.renderer, xrOn = r.xr.enabled, fondo = this.scene.background;
     const ocultos = [];
-    this.scene.traverse(o => { if (o.userData.noEnFoto && o.visible) { o.visible = false; ocultos.push(o); } });
+    const solo = []; // lo que solo ve la película (el Largo dormido en su umbral)
+    this.scene.traverse(o => {
+      if (o.userData.noEnFoto && o.visible) { o.visible = false; ocultos.push(o); }
+      else if (o.userData.soloEnFoto && !o.visible) { o.visible = true; solo.push(o); }
+    });
+    this.antes?.(this.cam.position);
     this.casa.modoFoto(true);
     this.flash.intensity = 3.2;
     this.scene.background = new THREE.Color(0x000000);
@@ -81,7 +86,10 @@ export class Camara {
     this.scene.background = fondo;
     this.flash.intensity = 0;
     this.casa.modoFoto(false);
+    this.despues?.();
     ocultos.forEach(o => (o.visible = true));
+    solo.forEach(o => (o.visible = false));
+    this.alDisparar?.(this.cam.position.clone(), solo.length > 0);
 
     // el flash también ilumina la casa real un instante
     U.uFlashPos.value.copy(this.cam.position);

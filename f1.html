@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>El Huésped del Umbral · F1</title>
+<style>
+  :root{color-scheme:dark}
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:#0b0b0c;color:#e6e1d6;font:16px/1.5 system-ui,sans-serif}
+  #intro{position:fixed;inset:0;overflow:auto;padding:32px 20px;display:flex;justify-content:center;z-index:2;background:#0b0b0c}
+  #intro .col{max-width:640px;width:100%}
+  h1{font:400 34px/1.1 Georgia,serif;margin:0 0 6px}
+  h2{font:400 22px/1.2 Georgia,serif;margin:28px 0 8px}
+  p{margin:0 0 12px}
+  .mut{color:#9b968b}
+  ol{padding-left:20px;margin:0 0 12px}li{margin-bottom:6px}
+  button{font:inherit;min-height:48px;padding:10px 18px;border-radius:10px;border:1px solid #3a3833;background:#1a1918;color:#e6e1d6;cursor:pointer;margin:0 8px 8px 0}
+  button.pri{background:#b8312f;border-color:#b8312f;color:#fff}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  button:focus-visible{outline:2px solid #e0484e;outline-offset:2px}
+  #estado{font-size:14px}
+  pre{white-space:pre-wrap;background:#141312;border:1px solid #2a2926;border-radius:10px;padding:12px;font:13px/1.45 ui-monospace,monospace;max-height:320px;overflow:auto}
+  #ayuda-escritorio{position:fixed;left:12px;bottom:12px;font-size:13px;color:#9b968b;z-index:1;display:none;pointer-events:none}
+  canvas{display:block}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head>
+<body>
+<div id="intro"><div class="col">
+  <h1>El Huésped del Umbral</h1>
+  <p class="mut">F1 · La casa · realidad mixta en el navegador de las Quest</p>
+
+  <h2>Antes de empezar</h2>
+  <ol>
+    <li>Escanea las habitaciones donde vas a jugar y dibuja un límite que las abarque.</li>
+    <li>Empieza sentado o de pie junto a una mesa: ahí aparece el walkie. Esa es la habitación del puesto.</li>
+    <li>Juega solo, con el suelo despejado y la tele apagada. Con cascos se oye mucho mejor.</li>
+  </ol>
+
+  <h2>1 · Marca tu casa con tiza</h2>
+  <p>La tiza está en tu mano izquierda. Aprieta el <b>gatillo izquierdo</b> y pasa la punta tocando la pared real.</p>
+  <ol>
+    <li><b>Cada puerta:</b> sube por una jamba, cruza el dintel y baja por la otra.</li>
+    <li><b>Las ventanas:</b> repasa su contorno.</li>
+    <li><b>Una cruz</b> pequeña en la pared, junto al grifo del baño o de la cocina.</li>
+  </ol>
+  <p class="mut">Al apartar la mano, la marca se lee sola. El panel de la muñeca (botón B) dice cuántas puertas y salas ve.</p>
+
+  <h2>2 · La noche</h2>
+  <p>Pulsa <b>X</b>: la casa se oscurece en 20 segundos y el Largo empieza a moverse. Mano derecha: linterna; gatillo derecho: foto.</p>
+  <ol>
+    <li><b>X</b> otra vez: que se asome por la puerta que miras. Mira a otro lado y vuelve.</li>
+    <li><b>Y:</b> pasos al otro lado de la pared.</li>
+    <li><b>Grip izquierdo:</b> pasos que te siguen y paran cuando paras. Camina por el pasillo.</li>
+  </ol>
+  <p class="mut">Qué se prueba: ¿el asomo en tu puerta es convincente? ¿Los pasos suenan de verdad al otro lado de la pared?</p>
+
+  <p>
+    <button class="pri" id="entrar" disabled>Entrar en realidad mixta</button>
+    <button id="escritorio">Probar en el ordenador</button>
+  </p>
+  <p id="estado" class="mut">Comprobando el navegador…</p>
+  <p class="mut"><a href="./" style="color:#9b968b">Volver a la prueba F0</a></p>
+
+  <div id="informe-caja" hidden>
+    <h2>Informe de la última prueba</h2>
+    <p class="mut">Cópialo y pégamelo en el chat.</p>
+    <pre id="informe"></pre>
+    <button id="copiar">Copiar informe</button>
+  </div>
+</div></div>
+<div id="ayuda-escritorio">Clic: mirar / foto · botón derecho: tiza · WASD: andar · M: marcas automáticas · N: noche · P: asomo · O: pasos · I: te siguen · H: panel · 1-4: oscuridad</div>
+<script type="module" src="js/f1.js"></script>
+</body>
+</html>

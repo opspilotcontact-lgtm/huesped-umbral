@@ -3,13 +3,46 @@
 // lleva encima el velo de oscuridad y, para las fotos, un material gris iluminable.
 import * as THREE from 'three';
 import { materialVelo } from './velo.js';
+import { UH, GLSL_HUECOS } from './puertas.js';
 
 const matSombra = new THREE.ShadowMaterial({ opacity: 0.62, depthWrite: false, side: THREE.DoubleSide });
 export const matFoto = new THREE.MeshStandardMaterial({ color: 0x9c958a, roughness: 0.92, side: THREE.DoubleSide });
 const matVelo = materialVelo(false);
 
+// Añade a un material estándar el hueco de las puertas marcadas (no se dibuja dentro del hueco).
+function conHuecos(mat) {
+  mat.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, UH);
+    sh.vertexShader = sh.vertexShader
+      .replace('void main() {', `varying vec3 vPMundo;
+void main() {`)
+      .replace('#include <project_vertex>', `#include <project_vertex>
+vPMundo = (modelMatrix * vec4(transformed, 1.0)).xyz;`);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('void main() {', `varying vec3 vPMundo;
+${GLSL_HUECOS}
+void main() {
+if (enHueco(vPMundo)) discard;`);
+  };
+  return mat;
+}
+conHuecos(matFoto);
+
+// Oclusor: solo escribe profundidad. Lo virtual que queda detrás de una pared real no se ve;
+// por el hueco de una puerta marcada, sí. Se empuja un poco hacia atrás para no comerse lo pegado a la pared.
+const matOcluye = new THREE.ShaderMaterial({
+  vertexShader: 'varying vec3 vPMundo; void main(){ vec4 w = modelMatrix * vec4(position,1.0); vPMundo = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+  fragmentShader: `${GLSL_HUECOS}
+varying vec3 vPMundo; void main(){ if (enHueco(vPMundo)) discard; gl_FragColor = vec4(0.0); }`,
+  uniforms: { ...UH },
+  colorWrite: false, depthWrite: true, side: THREE.DoubleSide,
+  polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2,
+});
+
 export class Casa {
-  constructor(scene) {
+  constructor(scene, { ocluir = false } = {}) {
+    this.ocluir = ocluir;
+    this.version = 0; // sube cada vez que cambia la geometría (el mapa se rehace)
     this.raiz = new THREE.Group();
     scene.add(this.raiz);
     this.trozos = new Map(); // clave (XRPlane, XRMesh o id falso) → { grupo, info, cambio }
@@ -20,6 +53,7 @@ export class Casa {
     let t = this.trozos.get(clave);
     if (t && t.cambio === cambio) { t.grupo.matrix.copy(info.matriz); t.info = info; return; }
     if (t) { this.raiz.remove(t.grupo); t.geo.dispose(); }
+    this.version++;
     const geo = info.tipo === 'plano' ? geoPlano(info.poligono) : geoMalla(info.vertices, info.indices);
     if (!geo) return;
     const grupo = new THREE.Group();
@@ -32,20 +66,23 @@ export class Casa {
     const foto = new THREE.Mesh(geo, matFoto);
     foto.visible = false; foto.receiveShadow = true; foto.castShadow = info.tipo === 'malla';
     grupo.add(sombra, velo, foto);
-    grupo.userData = { sombra, velo, foto };
+    let ocluye = null;
+    if (this.ocluir) { ocluye = new THREE.Mesh(geo, matOcluye); ocluye.renderOrder = -10; grupo.add(ocluye); }
+    grupo.userData = { sombra, velo, foto, ocluye };
     this.raiz.add(grupo);
     this.trozos.set(clave, { grupo, geo, info, cambio });
   }
 
   quitarAusentes(vivas) {
-    for (const [clave, t] of this.trozos) if (!vivas.has(clave)) { this.raiz.remove(t.grupo); t.geo.dispose(); this.trozos.delete(clave); }
+    for (const [clave, t] of this.trozos) if (!vivas.has(clave)) { this.raiz.remove(t.grupo); t.geo.dispose(); this.trozos.delete(clave); this.version++; }
   }
 
   // Para la foto: los trozos se vuelven superficies grises que reciben el flash.
   modoFoto(on) {
     for (const t of this.trozos.values()) {
-      const { sombra, velo, foto } = t.grupo.userData;
+      const { sombra, velo, foto, ocluye } = t.grupo.userData;
       sombra.visible = !on; velo.visible = !on; foto.visible = on;
+      if (ocluye) ocluye.visible = !on;
     }
   }
 
