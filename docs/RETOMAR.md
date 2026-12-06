@@ -16,6 +16,8 @@ Qué responde F0:
 
 Si 3 o 4 fallan, el motor pasa a app nativa con el Spatial SDK de Meta (ver doc, «Técnica»).
 
+Nota: en F0 la foto se revela sola en la mano (solo se prueba si se ve real). En el diseño final se revela en una cubeta con agua y sal sobre el lavabo, se seca sacudiéndola o tendiéndola y se manda por fax marcando el número (doc, sección «Mecánicas»; frases R/N/K en la pestaña Guion).
+
 ## Probar
 
 - En el PC: `python servir_lan.py --local` → http://127.0.0.1:18765 → «Probar en el ordenador».
