@@ -101,6 +101,16 @@ Página `f4.html`: la misma noche (`js/f2.js` con `data-fase="4"`), con el Largo
 - **Imágenes**: foto de Pilar (cocina, con la mano al revelarla), FX2 (tu foto tramada con círculo y palabra), FL1/FL2 (render desde tu umbral, tú de espaldas, la mano en el hombro) y el cabo suelto. Todo se dibuja en lienzos; las fotos se leen del render target con `readRenderTargetPixels`.
 - **Mandos**: con el walkie en la mano, el stick cambia de canal y apretar el stick lo apaga o enciende. En el ordenador: Q coge el walkie, el botón derecho habla, coma y punto cambian de canal, X apaga, U fuerza voz. `__f2.historia.saltar('caida')` salta a contacto, tiza, apagon, rastro, pila, caida, cierre, amanecer o linea.
 
+- **Otros canales**: solo suenan si estás en ellos. El 19 alterna los camioneros (C04 da el 6 del fax), el 9 la central (antes de la caída), el 13 respira. Tomás espera hasta 15 s si estás en otro canal antes de hablar «al aire».
+- **Fax en F4**: el acertijo del doc. La QSL pone «957 5· ·3 41», el camionero dice que empieza por 56 y la página 4 de Pilar que «el 0 se lo come la tarjeta» → 957 56 03 41. F2 y F3 siguen con el número viejo (no tienen radio).
+- **Sin atascos**: todo sellado y sin foto del último → A04 a los 90 s y Tomás cierra solo a los 4 min. Sin apagar el walkie → se queda sin pila a los 5 min y amanece igual.
+
+### La voz de Tomás (la dobla el fundador)
+
+1. Lee `docs/guion-para-grabar.html` (también publicado como artifact P8si6gRTgHoTvEZ5VU4idj): 123 frases en orden, 3 s entre frases, «repito» si se equivoca, 1 s de hueco donde va la habitación. Se genera con `node herramientas/guion_grabar.mjs`, que también escribe `docs/orden-grabacion.json`. **No cambiar el texto ni el orden mientras haya audios grabados con esa versión.**
+2. `python herramientas/procesar_voz.py audio1.ogg [audio2.ogg …] [--tono -2] [--sala 0.18] [--modelo medium]`: whisper (faster-whisper, local) con palabras, corte por silencios, descarta los «repito», alinea con el orden, baja el tono, sala de oficina, pega las habitaciones en los huecos y escribe `voces/*.wav` (16 kHz) + `voces/indice.json`. Deja `docs/informe-voz.md` con lo dudoso (⚠ parecido < 0,6) y lo que falta.
+3. Lo que falte se graba suelto en `estudio.html` o se rellena con la voz de Windows: `powershell -NoProfile -ExecutionPolicy Bypass -File herramientasoz_tomas.ps1` (Microsoft Pablo; respeta lo grabado a mano).
+
 Puerta de F4: una partida de 30 min sin atascos, y nadie nota la voz falsa la primera vez pero duda a la tercera. El informe se guarda en `huesped-f4-informe`.
 
 ## Probar

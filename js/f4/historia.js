@@ -251,6 +251,8 @@ export class Historia {
       case 'cierre': this.cierre(t); break;
       case 'apagar':
         if (!em.encendido) this.amanecer();
+        // si no lo apagas, la pila se acaba sola a los 5 min: amanece igual, pero lo has oído llamarte hasta el final
+        else if (t - this.tFase > 300) this.una('pilaFinal', () => { this.radio.carga = 0; this.informe.log('Historia: no apagaste el walkie; se queda sin pila'); this.amanecer(); });
         else if (!em.ocupada() && t - (this.tLlamada || 0) > 20) {
           this.tLlamada = t;
           if (em.indicativo && !this.hecho.has('U01')) { this.hecho.add('U01'); this.decir({ codigo: 'U01', quien: 'U', canal: 0, texto: 'Aquí Umbral… cambio.' }, { buffer: em.indicativo }); }
@@ -401,6 +403,12 @@ export class Historia {
     if (t - this.tFase > 40) this.una('F06', () => this.decir('F06', { canal: 0 }));
     if (t - this.tFase > 120 && !this.cierreHecho && t - (this.tA04 || 0) > 90) { this.tA04 = t; this.decir('A04', { canal: 9 }); }
     if (!this.orden.length) this.una('vacio', () => { this.cierreHecho = true; });
+    // todo sellado y sin foto del último: Tomás lo recuerda y, a los 4 min, da la noche por cerrada igual
+    if (this.cierreHecho) {
+      this.tSellado ??= t;
+      if (t - this.tSellado > 90 && !this.fotoFinal) this.una('A04foto', () => this.decir('A04', { canal: 9 }));
+      if (t - this.tSellado > 240) this.una('T35solo', () => this.decir('T35', { canal: 9, prioridad: true }).then(() => { this.fase = 'apagar'; this.tFase = this.t; this.informe.log('Historia: sin foto del último, Tomás cierra igual'); }));
+    }
   }
 
   // ---------- los finales ----------
