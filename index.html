@@ -2,66 +2,23 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>El Huésped del Umbral · F0</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>El Huésped del Umbral</title>
 <style>
-  :root{color-scheme:dark}
-  *{box-sizing:border-box}
-  html,body{margin:0;height:100%;background:#0b0b0c;color:#e6e1d6;font:16px/1.5 system-ui,sans-serif}
-  #intro{position:fixed;inset:0;overflow:auto;padding:32px 20px;display:flex;justify-content:center;z-index:2;background:#0b0b0c}
-  #intro .col{max-width:640px;width:100%}
-  h1{font:400 34px/1.1 Georgia,serif;margin:0 0 6px}
-  h2{font:400 22px/1.2 Georgia,serif;margin:28px 0 8px}
-  p{margin:0 0 12px}
-  .mut{color:#9b968b}
-  ol{padding-left:20px;margin:0 0 12px}li{margin-bottom:6px}
-  button{font:inherit;min-height:48px;padding:10px 18px;border-radius:10px;border:1px solid #3a3833;background:#1a1918;color:#e6e1d6;cursor:pointer;margin:0 8px 8px 0}
-  button.pri{background:#b8312f;border-color:#b8312f;color:#fff}
-  button:disabled{opacity:.45;cursor:not-allowed}
-  button:focus-visible{outline:2px solid #e0484e;outline-offset:2px}
-  #estado{font-size:14px}
-  pre{white-space:pre-wrap;background:#141312;border:1px solid #2a2926;border-radius:10px;padding:12px;font:13px/1.45 ui-monospace,monospace;max-height:320px;overflow:auto}
-  #ayuda-escritorio{position:fixed;left:12px;bottom:12px;font-size:13px;color:#9b968b;z-index:1;display:none;pointer-events:none}
-  canvas{display:block}
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #0d0c0b; color: #d8d2c4; font: 17px/1.5 Georgia, serif; }
+  main { max-width: 34rem; padding: 2rem; }
+  h1 { font-weight: normal; font-size: 2.2rem; margin: 0 0 .5rem; }
+  p { color: #9b968b; }
+  a.jugar { display: block; margin: 2rem 0 1rem; padding: 1.1rem; background: #d8d2c4; color: #0d0c0b; text-align: center; text-decoration: none; font-size: 1.2rem; }
+  .mut a { color: #6f6a60; }
 </style>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 </head>
 <body>
-<div id="intro"><div class="col">
+<main>
   <h1>El Huésped del Umbral</h1>
-  <p class="mut">Prueba F0 · realidad mixta en el navegador de las Quest</p>
-
-  <h2>Antes de empezar</h2>
-  <ol>
-    <li>Escanea en las gafas la habitación donde estás y, si puedes, otra conectada (Ajustes → Entorno → Configuración del espacio).</li>
-    <li>Dibuja un límite grande que abarque las dos habitaciones.</li>
-    <li>Despeja el suelo. Mano derecha: linterna. Mano izquierda: la foto.</li>
-  </ol>
-
-  <h2>Qué se prueba</h2>
-  <ol>
-    <li><b>Oscuridad.</b> ¿Parece oscuridad o un filtro gris? Botón A: cambia la intensidad.</li>
-    <li><b>El walkie.</b> ¿Su sombra se pega a tu mesa?</li>
-    <li><b>Otra habitación.</b> Camina hasta la otra sala. ¿Se corta la imagen?</li>
-    <li><b>La foto.</b> Gatillo derecho: dispara. ¿La foto revelada da el pego?</li>
-  </ol>
-  <p class="mut">Botón B: muestra u oculta el panel de datos en la muñeca izquierda.</p>
-
-  <p>
-    <button class="pri" id="entrar" disabled>Entrar en realidad mixta</button>
-    <button id="escritorio">Probar en el ordenador</button>
-  </p>
-  <p id="estado" class="mut">Comprobando el navegador…</p>
-  <p class="mut"><a href="f1.html" style="color:#9b968b">Ir a la prueba F1 · La casa</a> · <a href="f2.html" style="color:#9b968b">F2 · Los objetos</a> · <a href="f3.html" style="color:#9b968b">F3 · El Largo</a> · <a href="f4.html" style="color:#9b968b">F4 · La historia</a></p>
-
-  <div id="informe-caja" hidden>
-    <h2>Informe de la última prueba</h2>
-    <p class="mut">Cópialo y pégamelo en el chat.</p>
-    <pre id="informe"></pre>
-    <button id="copiar">Copiar informe</button>
-  </div>
-</div></div>
-<div id="ayuda-escritorio">Clic para mirar · WASD para andar · clic izquierdo: foto · 1/2/3: oscuridad · Esc: soltar el ratón</div>
-<script type="module" src="js/main.js"></script>
+  <p>Noche del 14 de noviembre. Un walkie en tu mesa, una tiza y una voz por el canal 7 que dice que algo va a intentar entrar en tu casa. Realidad mixta para Quest 3: se juega en tu casa de verdad, con cascos y a oscuras.</p>
+  <a class="jugar" href="f4.html">Jugar la noche entera</a>
+  <p class="mut">Pruebas por fases: <a href="f0.html">F0 · el espacio</a> · <a href="f1.html">F1 · la casa</a> · <a href="f2.html">F2 · los objetos</a> · <a href="f3.html">F3 · el Largo</a></p>
+</main>
 </body>
 </html>
