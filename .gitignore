@@ -2,3 +2,4 @@
 node_modules/
 herramientas/tts/
 __pycache__/
+.claude/

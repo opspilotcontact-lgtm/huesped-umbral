@@ -367,6 +367,12 @@ function bucle(_, frame, dtFijo) {
   }
 
   dinamo.actualizar(t, dt, { forzarGiro: teclas.has('KeyC') ? 1.6 : 0 });
+  // cuando el Largo se esfuma bajo la luz, la linterna titubea (largo.parpadeo: segundos que quedan)
+  if (largo?.parpadeo > 0) {
+    largo.parpadeo = Math.max(0, largo.parpadeo - dt);
+    const k = Math.sin(t * 61) * Math.sin(t * 23) > 0.1 ? 0.15 : 1;
+    U.uCarga.value *= k; dinamo.luz.intensity *= k;
+  }
   actualizarLuz(linterna, ojo, t);
   esfera.position.copy(cabeza);
   camara.actualizar(t);
