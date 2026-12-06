@@ -11,6 +11,8 @@ export const PAGINAS = [
   'Cuando está al otro lado de la puerta, oye respirar. Aguanta el aire.',
   'El espejo no se mira. Lo que hay en el agua, tampoco.',
 ];
+// F4 usa el acertijo del doc: la QSL dice «957 5· ·3 41», el camionero del 19 da el 6 y esta página el 0
+export const PAGINAS_F4 = PAGINAS.map((t, i) => (i === 3 ? 'La mano dice adónde va. T. tiene el plano. Al margen: Recado: llamar a T. a la oficina. Ojo, que el 0 se lo come la tarjeta.' : t));
 
 export class Reparto {
   constructor(scene, casa, mapa, informe, semilla) {
@@ -60,7 +62,7 @@ export class Reparto {
       ['cargador', crearCaja(0.1, 0.02, 0.1, 0x3a3226, 'CARGADOR 10'), s => true],
       ['pilas', this.fabricas.pilas?.() || crearCaja(0.07, 0.065, 0.025, 0x7a2a1f, 'PETACA 4,5 V'), s => s !== m.puesto],
       ['rollo del fax', this.fabricas['rollo del fax']?.() || crearCaja(0.24, 0.1, 0.1, 0xe7dfcc, 'PAPEL TÉRMICO'), s => s !== m.fax],
-      ...PAGINAS.map((t, i) => [`página ${i + 1} del cuaderno`, this.fabricas.pagina?.(t, i + 1) || crearPagina(t, i + 1), s => true]),
+      ...(this.paginas || PAGINAS).map((t, i) => [`página ${i + 1} del cuaderno`, this.fabricas.pagina?.(t, i + 1) || crearPagina(t, i + 1), s => true]),
     ];
     const pool = otras.length ? otras : salas;
     let ultima = null;

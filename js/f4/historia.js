@@ -109,6 +109,7 @@ export class Historia {
     this.decir('T41');
   }
   alCanal(c) {
+    this.tCanal = this.t;
     if (c === 9 && this.hecho.has('FX3')) this.una('T27', () => this.decir('T27', { prioridad: true }));
     if (c === 9 && this.fase === 'caida' && this.t > this.tCaida + 40) this.una('T31', () => {
       this.emisora.callar();
@@ -257,6 +258,12 @@ export class Historia {
         }
         break;
     }
+    this.ambiente(t);
+    // sacudir una foto sin revelar: T43
+    if (this.hecho.has('camara')) for (const m of this.manos.manos) {
+      const o = m.objeto;
+      if (o?.userData.esFoto && !o.userData.lienzo && o.userData.estado.sal < 0.05 && !o.userData.enCubetaAntes && m.sacudida?.(t) > 0.4) this.una('T43', () => this.decir('T43'));
+    }
     // la linterna a oscuras: A05
     if (this.fase !== 'espera' && this.fase !== 'contacto' && this.fase !== 'amanecer') {
       this.oscuro = j.U.uCarga.value < 0.08 ? this.oscuro + dt : 0;
@@ -332,6 +339,26 @@ export class Historia {
       this.decir(c, c === 'F02' ? { var: this.habDe(this.tiza.umbrales().find(u => u.tipo === 'ventana')) } : {});
     }
     if (t - this.tCaida > 5 * MIN) this.una('A04caida', () => this.decir('T27', { canal: 9 }));
+  }
+
+  // ---------- los otros canales ----------
+  // Solo suenan si estás en ellos: el 19 son camioneros (uno da la cifra del fax que falta), el 9 la central antes
+  // de que Tomás se pase a él, el 13 alguien que respira y nunca habla.
+  ambiente(t) {
+    const em = this.emisora, c = em.canal;
+    if (!em.encendido || em.ocupada() || this.fase === 'espera' || this.fase === 'contacto' || this.fase === 'amanecer' || this.fase === 'linea') return;
+    if (t - (this.tCanal ?? -99) < 1.5) return;
+    this.tAmb ||= {};
+    if (t < (this.tAmb[c] ?? 0)) return;
+    if (c === 19) {
+      this.nCamion = (this.nCamion || 0) + 1;
+      this.decir(this.nCamion % 2 ? 'C04' : 'C01', this.nCamion % 2 ? {} : { var: this.habDe(this.tiza.umbrales()[Math.floor(Math.random() * Math.max(1, this.tiza.umbrales().length))]) });
+      this.tAmb[c] = t + 40;
+    } else if (c === 9 && this.fase !== 'caida' && this.fase !== 'cierre' && this.fase !== 'apagar') {
+      this.decir('C02'); this.tAmb[c] = t + 120;
+    } else if (c === 13) {
+      this.decir('C03'); this.tAmb[c] = t + 10;
+    }
   }
 
   // ---------- el cierre: el orden del FX4 ----------

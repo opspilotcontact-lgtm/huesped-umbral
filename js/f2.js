@@ -26,7 +26,7 @@ import { Cuerda } from './f2/cuerda.js';
 import { Dinamo } from './f2/dinamo.js';
 import { Cuaderno, crearPaginaSuelta } from './f2/cuaderno.js';
 import { Radio, crearPetaca, crearRollo } from './f2/radio.js';
-import { PAGINAS } from './reparto.js';
+import { PAGINAS, PAGINAS_F4 } from './reparto.js';
 import { LargoF3 } from './f3/largo3.js';
 import { cargarCuerpo } from './f3/cuerpo.js';
 import { Emisora } from './f4/emisora.js';
@@ -44,7 +44,11 @@ const FASE = `F${NFASE}`, CLAVE_INFORME = `huesped-${FASE.toLowerCase()}-informe
 const informe = new Informe(CLAVE_INFORME, FASE);
 const NIVELES = [0.6, 0.8, 0.88, 0.95];
 const TENUE = 0.42;
-const NUMERO_FAX = '957412368';           // en la QSL sale «957 41 2· 68»; la página 4 dice que es un 3
+// F2/F3: en la QSL sale «957 41 2· 68» y la página 4 dice que es un 3.
+// F4: «957 5· ·3 41»; el camionero del canal 19 dice que empieza por 56 y la página 4 que el 0 se lo come la tarjeta.
+const NUMERO_FAX = FASE4 ? '957560341' : '957412368';
+const QSL_FAX = FASE4 ? '957 5· ·3 41' : '957 41 2· 68';
+const PAGS = FASE4 ? PAGINAS_F4 : PAGINAS;
 let nivel = 2;
 U.uOscuridad.value = TENUE;
 const semilla = +(new URLSearchParams(location.search).get('semilla') || Math.floor(Math.random() * 1e6));
@@ -103,7 +107,8 @@ reparto.fabricas = {
 };
 const qsl = crearQSL();
 const radio = new Radio({ scene, walkie, manos, sonido: sonidoProxy, informe });
-const cuaderno = new Cuaderno({ manos, sonido: sonidoProxy, informe, paginas: PAGINAS, alPapel: hacerPapel });
+const cuaderno = new Cuaderno({ manos, sonido: sonidoProxy, informe, paginas: PAGS, alPapel: hacerPapel });
+reparto.paginas = PAGS;
 reparto.fabricas.pagina = (texto, n) => {
   const g = crearPaginaSuelta(texto, n);
   hacerPapel(g.userData.papel);
@@ -676,10 +681,15 @@ function crearQSL() {
   x.fillStyle = '#2a2622'; x.font = '22px Georgia, serif';
   x.fillText('Harinera Santa Rosa · Córdoba', 24, 112);
   x.fillText('27.065 MHz · canal 7 · QSL confirmado', 24, 146);
-  x.font = 'bold 34px monospace'; x.fillText('FAX  957 41 2', 24, 222);
-  const ancho = x.measureText('FAX  957 41 2').width;
-  x.fillStyle = 'rgba(90,70,40,0.55)'; x.beginPath(); x.ellipse(24 + ancho + 13, 210, 16, 20, 0.3, 0, 7); x.fill(); // la cifra borrada por una mancha
-  x.fillStyle = '#2a2622'; x.fillText(' 68', 24 + ancho + 22, 222);
+  x.font = 'bold 34px monospace';
+  // cifra a cifra: donde hay «·», una mancha de agua se ha comido el número
+  let px = 24;
+  for (const ch of 'FAX  ' + QSL_FAX) {
+    const w = x.measureText(ch === '·' ? '0' : ch).width;
+    if (ch === '·') { x.fillStyle = 'rgba(90,70,40,0.55)'; x.beginPath(); x.ellipse(px + w / 2, 210, 15, 20, 0.3, 0, 7); x.fill(); }
+    else { x.fillStyle = '#2a2622'; x.fillText(ch, px, 222); }
+    px += w;
+  }
   x.font = 'italic 26px "Segoe Script", "Bradley Hand", cursive';
   x.fillText('Si ves algo, mándamelo. —T.', 24, 300);
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;

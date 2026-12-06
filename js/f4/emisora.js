@@ -155,7 +155,7 @@ export class Emisora {
     item.tFin = this.t + (item.fin - c.currentTime);
     item.dur = dur;
     const texto = l.texto.replace('[HABITACIÓN]', item.var ? nombreHab(item.var) : 'la habitación').replace('[HORA]', HORAS.find(([k]) => k === item.var)?.[1] || '');
-    if (oido) this.alSubtitulo?.(dicho(texto), l.quien, item.canal, !!grabada);
+    if (oido) this.alSubtitulo?.(dicho(texto) || `(${l.texto.replace(/[()]/g, '')})`, l.quien, item.canal, !!grabada);
     this.informe.log(`Radio c${item.canal || this.canal} ${l.codigo}${oido ? '' : ' (en otro canal)'}${grabada ? '' : ' [sin grabar]'}: «${dicho(texto).slice(0, 60)}${dicho(texto).length > 60 ? '…' : ''}»`);
   }
 
@@ -234,6 +234,13 @@ export class Emisora {
     }
   }
 
+  // un chasquido muy flojo de vez en cuando: alguien aprieta el botón en otro canal
+  chasquidoLejano(t) {
+    if (t - (this.tLejano || -9) < 4) return;
+    this.tLejano = t;
+    this.chasquido(0.12);
+  }
+
   // ---------- fotograma ----------
   actualizar(t, dt, { forzarVoz = false } = {}) {
     this.t = t;
@@ -245,7 +252,15 @@ export class Emisora {
       a.res({ oido: a.oido && !a.cortada });
       this.tLibre = t + 0.6;
     }
-    if (!this.actual && this.cola.length && t >= (this.tLibre || 0) && this.ctx.state === 'running') this.empezar(this.cola.shift());
+    if (!this.actual && this.cola.length && t >= (this.tLibre || 0) && this.ctx.state === 'running') {
+      // Tomás (y el Largo con su voz) espera hasta 15 s si estás en otro canal: como quien repite «¿Umbral?» a la nada
+      const sig = this.cola[0];
+      if (!this.seOye(sig) && sig.linea.quien !== 'C' && sig.canal !== 0 && this.encendido) {
+        sig.tEspera ??= t;
+      }
+      if (sig.tEspera !== undefined && !this.seOye(sig) && t - sig.tEspera < 15) this.chasquidoLejano(t);
+      else this.empezar(this.cola.shift());
+    }
     // un item que se queda cargando sin tFin (voz en camino) no bloquea más de 10 s
     // clics: se cuentan cuando dejas de pulsar 1,3 s
     if (this.clics && !this.pulsando && t - this.tUltimoClic > 1.3) { const n = this.clics; this.clics = 0; this.informe.log(`Clics: ${n}`); this.alClics?.(n); }
