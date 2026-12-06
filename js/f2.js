@@ -19,6 +19,7 @@ import { Largo } from './largo.js';
 import { Reparto } from './reparto.js';
 import { Manos } from './manos.js';
 import { CamaraFisica } from './f2/camara.js';
+import { Pasarela } from './f2/pasarela.js';
 import { Cubeta } from './f2/cubeta.js';
 import { Sal } from './f2/sal.js';
 import { Fax } from './f2/fax.js';
@@ -90,6 +91,7 @@ const cabezaObj = new THREE.Object3D(); cam.add(cabezaObj);
 
 // objetos de F2 (el sonido llega al entrar: se enchufa después)
 const sonidoProxy = new Proxy({}, { get: (_, k) => (sonido ? (typeof sonido[k] === 'function' ? sonido[k].bind(sonido) : sonido[k]) : (() => null)) });
+const pasarela = new Pasarela({ cabeza: cabezaObj, informe }); camara.pasarela = pasarela; // fotos con la imagen real de las gafas
 const camaraF = new CamaraFisica({ scene, manos, camara, sonido: sonidoProxy, informe, cabeza: cabezaObj });
 camaraF.grupo.userData.agarre.alturaApoyo = 0.05;
 const cubeta = new Cubeta(scene, manos, sonidoProxy, informe);
@@ -524,8 +526,9 @@ async function entrarXR() {
   manos.pinchar = true;
   crearSonidoYLargo();
   informe.log('Sesión abierta. Funciones: ' + (session.enabledFeatures ? [...session.enabledFeatures].join(', ') : '?'));
-  session.addEventListener('end', () => { informe.log(`Sesión cerrada · fps mínimo ${fpsMin}`); mostrarInforme(); modo = null; $('#intro').style.display = ''; });
+  session.addEventListener('end', () => { informe.log(`Sesión cerrada · fps mínimo ${fpsMin}`); pasarela.detener(); mostrarInforme(); modo = null; $('#intro').style.display = ''; });
   await renderer.xr.setSession(session);
+  pasarela.alEntrar(); // solo si ya hay permiso: pedirlo dentro cerraría la sesión
   $('#intro').style.display = 'none';
   for (let i = 0; i < 2; i++) {
     const grip = renderer.xr.getControllerGrip(i);
@@ -718,6 +721,7 @@ $('#copiar').addEventListener('click', async () => {
 });
 $('#escritorio').addEventListener('click', entrarEscritorio);
 $('#entrar').addEventListener('click', entrarXR);
+pasarela.montarBoton($('#entrar').parentElement);
 mostrarInforme();
 (async () => {
   const ok = navigator.xr && await navigator.xr.isSessionSupported('immersive-ar').catch(() => false);
@@ -725,7 +729,7 @@ mostrarInforme();
   $('#estado').textContent = ok ? 'Listo. Ponte las gafas y entra.' : 'Este navegador no abre realidad mixta. Usa el de las Quest, o prueba en el ordenador.';
 })();
 window.__f2 = {
-  scene, casa, camara, camaraF, cubeta, sal, fax, cuerda, dinamo, manos, radio, U, informe, renderer, tiza, mapa, reparto, teclas,
+  scene, casa, camara, camaraF, pasarela, cubeta, sal, fax, cuerda, dinamo, manos, radio, U, informe, renderer, tiza, mapa, reparto, teclas,
   get cabeza() { return cabeza; }, get manoI() { return manoI; }, get manoD() { return manoD; },
   avanzar: (seg, paso = 1 / 30) => { for (let k = 0; k < seg / paso; k++) bucle(0, null, paso); },
   empezarNoche: () => empezarNoche(reloj.elapsedTime), mostrarTodo, agarrar: (lado, obj) => manos.coger(lado === 'izq' ? manoI : manoD, obj),

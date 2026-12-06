@@ -1,5 +1,6 @@
-// Cámara instantánea: dispara con flash, reconstruye la foto con la geometría escaneada
-// (en el navegador no hay imagen de las cámaras) y la revela en la mano en unos 20 s.
+// Cámara instantánea: dispara con flash, reconstruye la foto con la geometría escaneada y la revela en la mano en
+// unos 20 s. Si hay imagen real de las cámaras de las gafas (f2/pasarela.js), la foto es esa imagen con la oscuridad
+// del juego, la luz de la linterna y el flash, y encima solo lo del juego (el Largo, la tiza, la sal…).
 import * as THREE from 'three';
 import { U } from './velo.js';
 
@@ -58,6 +59,38 @@ void main(){
   #include <colorspace_fragment>
 }`;
 
+// Foto real: imagen de las gafas oscurecida como la ve el jugador a través del velo, más la capa del juego.
+// uLuz = render de la casa gris con la linterna y el flash (alfa 0 donde no hay geometría escaneada: ahí la luz
+// se calcula como el velo de la esfera, a 2,6 m). uObj = solo lo del juego, fondo transparente, tapado por las paredes.
+// Todo en el mismo espacio que guardan los render targets (sRGB sin descodificar), como el resto de la película.
+const FRAG_REAL = /* glsl */`
+uniform sampler2D uReal, uLuz, uObj, uCookie;
+uniform float uOscuridad, uAlbedo, uFlash, uTan, uCosIn, uCosOut, uTanOut, uCarga;
+uniform vec3 uCamPos, uLuzPos, uLuzDir, uLuzDer, uLuzArr;
+uniform mat3 uCamRot;
+varying vec2 vUv;
+void main(){
+  vec3 real = texture2D(uReal, vUv).rgb;
+  vec4 lz = texture2D(uLuz, vUv);
+  float luz;
+  if (lz.a > 0.5) luz = dot(lz.rgb, vec3(0.299, 0.587, 0.114)) / uAlbedo;
+  else {
+    vec3 P = uCamPos + normalize(uCamRot * vec3((vUv * 2.0 - 1.0) * uTan, -1.0)) * 2.6;
+    vec3 L = P - uLuzPos; float d = length(L); vec3 l = L / max(d, 1e-4);
+    float c = dot(l, uLuzDir);
+    vec3 lp = l / max(c, 0.2);
+    float ck = texture2D(uCookie, vec2(dot(lp, uLuzDer), dot(lp, uLuzArr)) / uTanOut * 0.5 + 0.5).r;
+    luz = smoothstep(uCosOut, uCosIn, c) * ck * uCarga * 2.4 / (1.0 + 0.32 * d * d);
+    luz = max(luz, uFlash * 0.35);
+  }
+  float l1 = clamp(luz, 0.0, 1.0);
+  vec3 col = real * (1.0 - uOscuridad * (1.0 - l1));
+  col *= mix(vec3(1.0), vec3(1.07, 0.96, 0.82), l1 * 0.45);               // bombilla cálida
+  col = mix(col, vec3(1.0, 0.97, 0.9), clamp(luz - 1.0, 0.0, 1.0) * 0.5); // flash muy cerca: se quema
+  vec4 o = texture2D(uObj, vUv);                                           // color ya multiplicado por su alfa
+  gl_FragColor = vec4(o.rgb + col * (1.0 - o.a), 1.0);
+}`;
+
 export class Camara {
   constructor(renderer, scene, casa) {
     this.renderer = renderer; this.scene = scene; this.casa = casa;
@@ -71,10 +104,12 @@ export class Camara {
     this.quedan = 10;
     this.maxFotos = 4;
     this.luzMin = 0; // luz mínima de la foto; en el ordenador se sube porque no hay mano que la ilumine
+    this.pasarela = null; // f2/pasarela.js: imagen real de las gafas (solo en disparar; las fotos de lienzos no la usan)
   }
 
   // Dibuja lo que ve el objetivo en rt. conLargo: lo que solo ve la película (el Largo dormido) sale o no.
-  renderVista(rt, origen, { conLargo = true, flash = 3.2 } = {}) {
+  // transparente: fondo con alfa 0 · soloProfundidad: la casa gris tapa pero no se pinta (capa del juego).
+  renderVista(rt, origen, { conLargo = true, flash = 3.2, transparente = false, soloProfundidad = false } = {}) {
     origen.updateMatrixWorld();
     origen.getWorldPosition(this.cam.position);
     origen.getWorldQuaternion(this.cam.quaternion);
@@ -88,7 +123,11 @@ export class Camara {
     if (conLargo) this.antes?.(this.cam.position);
     this.casa.modoFoto(true);
     this.flash.intensity = flash;
-    this.scene.background = new THREE.Color(0x000000);
+    this.scene.background = transparente ? null : new THREE.Color(0x000000);
+    const mats = soloProfundidad ? this.materialesCasa() : [];
+    mats.forEach(m => (m.colorWrite = false));
+    const clearC = transparente ? r.getClearColor(new THREE.Color()) : null, clearA = r.getClearAlpha();
+    if (transparente) r.setClearColor(0x000000, 0);
     r.xr.enabled = false;
     const previo = r.getRenderTarget(), sombras = r.shadowMap.autoUpdate;
     r.shadowMap.autoUpdate = false; // la sombra de la linterna ya está hecha en este fotograma: no se repite
@@ -97,6 +136,8 @@ export class Camara {
     r.setRenderTarget(previo);
     r.shadowMap.autoUpdate = sombras;
     r.xr.enabled = xrOn;
+    if (transparente) r.setClearColor(clearC, clearA);
+    mats.forEach(m => (m.colorWrite = true));
     this.scene.background = fondo;
     this.flash.intensity = 0;
     this.casa.modoFoto(false);
@@ -114,7 +155,19 @@ export class Camara {
     const nuevoRT = () => { const rt = new THREE.WebGLRenderTarget(LADO, LADO, { colorSpace: THREE.SRGBColorSpace }); rt.isXRRenderTarget = true; return rt; }; // sin MSAA: con isXRRenderTarget sale vacío
     const rt = nuevoRT();
     let rtSal = null, conLargo;
-    if (dosCapas) {
+    const real = this.pasarela?.fotograma(origen) || null;
+    if (real) {
+      // foto real: una pasada de luz (casa gris) y la capa del juego por cada capa de la foto
+      this.prepararReal(real);
+      this.renderVista(this.rtLuz, origen, { conLargo: false, transparente: true });
+      const capa = (destino, cl) => {
+        const hay = this.renderVista(this.rtObj, origen, { conLargo: cl, transparente: true, soloProfundidad: true });
+        this.componer(destino);
+        return hay;
+      };
+      if (dosCapas) { capa(rt, false); rtSal = nuevoRT(); conLargo = capa(rtSal, true); }
+      else conLargo = capa(rt, true);
+    } else if (dosCapas) {
       this.renderVista(rt, origen, { conLargo: false });
       rtSal = nuevoRT();
       conLargo = this.renderVista(rtSal, origen, { conLargo: true });
@@ -130,10 +183,57 @@ export class Camara {
     foto.userData.t0 = t;
     foto.userData.conLargo = conLargo;
     foto.userData.dosCapas = dosCapas;
+    foto.userData.real = !!real;
     foto.userData.estado = { sal: 0, manchas: 0, mojada: 0 };
     this.fotos.push(foto);
     if (this.fotos.length > this.maxFotos) { const vieja = this.fotos.shift(); vieja.removeFromParent(); vieja.userData.rt.dispose(); vieja.userData.rtSal?.dispose(); vieja.userData.alBorrar?.(); }
     return foto;
+  }
+
+  // Materiales de la casa gris de las fotos (para pintarla solo en profundidad).
+  materialesCasa() {
+    const s = new Set();
+    for (const t of this.casa.trozos?.values?.() || []) { const m = t.grupo?.userData?.foto?.material; if (m) s.add(m); }
+    return [...s];
+  }
+
+  // Lo que necesita la foto real (una vez): render targets de luz y de juego, textura del fotograma y el cuadro de componer.
+  prepararReal(lienzo) {
+    if (!this.rtLuz) {
+      const nuevo = () => { const rt = new THREE.WebGLRenderTarget(LADO, LADO, { colorSpace: THREE.SRGBColorSpace }); rt.isXRRenderTarget = true; return rt; };
+      this.rtLuz = nuevo(); this.rtObj = nuevo();
+      this.texReal = new THREE.CanvasTexture(lienzo); this.texReal.colorSpace = THREE.NoColorSpace; // sin descodificar, como los render targets
+      this.matReal = new THREE.ShaderMaterial({
+        uniforms: {
+          uReal: { value: this.texReal }, uLuz: { value: this.rtLuz.texture }, uObj: { value: this.rtObj.texture },
+          uAlbedo: { value: 0.62 }, uFlash: { value: 1 }, uTan: { value: Math.tan(THREE.MathUtils.degToRad(this.cam.fov / 2)) },
+          uCamPos: { value: new THREE.Vector3() }, uCamRot: { value: new THREE.Matrix3() },
+          uOscuridad: U.uOscuridad, uCookie: U.uCookie, uCosIn: U.uCosIn, uCosOut: U.uCosOut, uTanOut: U.uTanOut, uCarga: U.uCarga,
+          uLuzPos: U.uLuzPos, uLuzDir: U.uLuzDir, uLuzDer: U.uLuzDer, uLuzArr: U.uLuzArr,
+        },
+        vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+        fragmentShader: FRAG_REAL, depthTest: false, depthWrite: false,
+      });
+      this.escenaReal = new THREE.Scene();
+      const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.matReal); q.frustumCulled = false;
+      this.escenaReal.add(q);
+      this.camReal = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+    }
+    if (this.texReal.image !== lienzo) this.texReal.image = lienzo;
+    this.texReal.needsUpdate = true;
+  }
+
+  // Junta fotograma real, luz y capa del juego en destino, tras las pasadas de renderVista (disparar siempre lleva flash).
+  componer(destino) {
+    const u = this.matReal.uniforms;
+    u.uCamPos.value.copy(this.cam.position);
+    u.uCamRot.value.setFromMatrix4(this.cam.matrixWorld);
+    const r = this.renderer, xrOn = r.xr.enabled, previo = r.getRenderTarget();
+    r.xr.enabled = false;
+    r.setRenderTarget(destino);
+    r.render(this.escenaReal, this.camReal);
+    r.setRenderTarget(previo);
+    r.xr.enabled = xrOn;
   }
 
   // Una foto que no sale del objetivo (la de Pilar, la del cabo suelto): dos lienzos, lo normal y lo que sube con sal

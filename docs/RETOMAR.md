@@ -116,6 +116,18 @@ Página `f4.html`: la misma noche (`js/f2.js` con `data-fase="4"`), con el Largo
 
 Puerta de F4: una partida de 30 min sin atascos, y nadie nota la voz falsa la primera vez pero duda a la tercera. El informe se guarda en `huesped-f4-informe`.
 
+### Fotos con la imagen real de las gafas (hecho en el ordenador, falta probar en las gafas)
+
+La foto rompe la cuarta pared: tu casa de verdad con la oscuridad del juego y, encima, el Largo, la tiza o la sal.
+
+- **De dónde sale la imagen** (`js/f2/pasarela.js`): WebXR no deja leer el passthrough y `camera-access` no existe en immersive-ar en el navegador de las Quest ([foro de Meta, v85](https://communityforums.atmeta.com/discussions/Questions_Discussions/request-webxr-raw-camera-access-camera-access-feature-in-quest-browser/1367463)). El navegador sí da las cámaras delanteras por `getUserMedia` con el permiso «cámaras de las gafas» ([ayuda de Meta](https://www.meta.com/help/quest/1406582186767703/), un sitio cada vez; Browser 40.1+ según [el foro de Babylon](https://forum.babylonjs.com/t/webxr-camera-passthrough-support/58274), con etiquetas «camera 1/2, facing back»).
+- **Cuándo se pide**: según el foro de Babylon, pedir el permiso dentro de la sesión la cierra para enseñar el aviso. Por eso hay un botón en la portada, «Fotos con las cámaras de las gafas», que solo sale si el navegador abre immersive-ar. Al entrar en la sesión, si el permiso ya está concedido (`permissions.query`), el vídeo arranca solo y sigue corriendo para que la exposición esté asentada en la primera foto. Sin permiso no se pide nunca dentro y las fotos se reconstruyen como siempre. Al cerrar la sesión se para.
+- **Recorte**: el cuadrado de la foto se recorta alrededor de donde apunta el objetivo visto desde la cabeza, con su giro. Si apunta a más de ~70° fuera de la vista, esa foto se reconstruye. Ajustes en `__f2.pasarela.ajuste` (`fovH` 82°, `giro`, `espejo`, `dx`, `dy`).
+- **Composición** (`Camara.disparar` en `js/foto.js`): una pasada de luz (la casa gris de siempre con la linterna y el flash; donde no hay geometría, la cuenta del velo a 2,6 m) y una capa del juego con fondo transparente (la casa solo escribe profundidad, así las paredes tapan). La imagen real se oscurece como la ves por el velo, `1 − uOscuridad·(1 − luz)`, se calienta en el haz y se quema con el flash muy cerca. Encima va la capa del juego y luego la película de siempre (grano, viñeteado, revelado y las dos capas de la sal). La foto de Pilar, la de los lienzos, las del umbral y el visor no la usan. F0 y F1 no la tienen.
+- **Privacidad**: el fotograma solo pasa por un lienzo y una textura locales; el fax del juego es local.
+- **Probar en el ordenador**: no hay botón (no hay immersive-ar). `__f2.pasarela.falso = lienzo` hace de vídeo para probar la composición (`foto.userData.real` dice si salió de la imagen real).
+- **Falta en las Quest**: que salga el aviso de permiso y se conceda, que el vídeo siga vivo dentro de la sesión (si no da fotogramas en 1,5 s no se usa), cuál de las cámaras coge, si la imagen sale girada o en espejo, el alineado (`fovH`, `dx`, `dy`) y si `uAlbedo` (0,62) deja la oscuridad parecida a la que se ve en las gafas.
+
 ## Probar
 
 - En el PC: `python servir_lan.py --local` → http://127.0.0.1:18765 → «Probar en el ordenador».
