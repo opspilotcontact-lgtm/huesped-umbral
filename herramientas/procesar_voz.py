@@ -27,14 +27,31 @@ for _f in (sys.stdout, sys.stderr):
         _f.reconfigure(encoding='utf-8')  # la consola de Windows no traga «…»
     except Exception:
         pass
-SR = 16000          # la radio corta a 3 kHz: 16 kHz sobra
+SR = 8000           # la radio corta a 3 kHz: 8 kHz sobra y pesa la mitad
 SR_PROC = 22050     # para el cambio de tono
 
 
 # ---------- texto ----------
+UNI = 'cero uno dos tres cuatro cinco seis siete ocho nueve diez once doce trece catorce quince dieciseis diecisiete dieciocho diecinueve veinte'.split()
+DEC = {3: 'treinta', 4: 'cuarenta', 5: 'cincuenta', 6: 'sesenta', 7: 'setenta', 8: 'ochenta', 9: 'noventa'}
+
+
+def numero(n):
+    # whisper escribe «14», «86», «3»: al guion, en letra
+    n = int(n)
+    if n <= 20:
+        return UNI[n]
+    if n < 30:
+        return 'veinti' + UNI[n - 20]
+    if n < 100:
+        return DEC[n // 10] + ('' if n % 10 == 0 else ' y ' + UNI[n % 10])
+    return ' '.join(numero(c) for c in str(n))
+
+
 def normal(t):
     t = unicodedata.normalize('NFD', t.lower())
     t = ''.join(c for c in t if unicodedata.category(c) != 'Mn')
+    t = re.sub(r'\d+', lambda m: ' ' + numero(m.group()) + ' ', t)
     return re.sub(r'[^a-z0-9ñ ]+', ' ', t).split()
 
 
@@ -99,6 +116,26 @@ def hueco(x, sr, minimo=0.45):
     return mejor[0] * n, mejor[1] * n
 
 
+def apretar(x, sr, maximo=1.5, queda=0.8):
+    """Silencios internos de más de `maximo` s se quedan en `queda` s (tropiezos, respiros largos)."""
+    e, n = energia(x, sr)
+    if not len(e):
+        return x
+    silencio = e < np.percentile(e, 95) - 32
+    trozos, ini, ult = [], None, 0
+    for i, sil in enumerate(list(silencio) + [False]):
+        if sil and ini is None:
+            ini = i
+        elif not sil and ini is not None:
+            if (i - ini) * n / sr > maximo and ini > 0 and i < len(e):
+                medio = int(queda * sr / 2)
+                trozos.append(x[ult:ini * n + medio])
+                ult = i * n - medio
+            ini = None
+    trozos.append(x[ult:])
+    return np.concatenate(trozos)
+
+
 def sala(sr, rt60=0.42, seed=7):
     """Respuesta de una oficina vieja: reflexiones tempranas y una cola corta y apagada."""
     rng = np.random.default_rng(seed)
@@ -121,7 +158,11 @@ def procesar(x, tono, mezcla, ir):
     from scipy.signal import fftconvolve
     if not len(x):
         return x
+    from scipy.signal import butter, sosfilt
     x = x - x.mean()
+    x = sosfilt(butter(2, 110, 'highpass', fs=SR_PROC, output='sos'), x)        # ruido de mesa y pops
+    pres = sosfilt(butter(2, [1800, 4200], 'bandpass', fs=SR_PROC, output='sos'), x)
+    x = (x + 0.35 * pres).astype(np.float32)                                    # presencia: se entiende por la radio
     if tono:
         x = librosa.effects.pitch_shift(x, sr=SR_PROC, n_steps=tono)
     if mezcla > 0:
@@ -220,6 +261,88 @@ def alinear(lineas, trozos):
             j -= 1
         else:
             i -= 1
+    # tomas repetidas sin «repito»: si después del trozo elegido (y antes del de la frase siguiente) hay otro igual
+    # de parecido a la misma frase, era la repetición buena: la última manda
+    orden = sorted(par)
+    pos = {id(t): j for j, t in enumerate(vivos)}
+    for n, i in enumerate(orden):
+        t, s = par[i]
+        j0 = pos[id(t)]
+        j1 = pos[id(par[orden[n + 1]][0])] if n + 1 < len(orden) else T
+        for j in range(j0 + 1, j1):
+            if sim[i, j] >= max(0.5, s * 0.8):
+                par[i] = (vivos[j], sim[i, j])
+                t.setdefault('descartado', 'repetida después')
+    return par
+
+
+def alinear_palabras(lineas, palabras):
+    """Alinea palabra a palabra el texto del guion (todas las frases seguidas) con lo transcrito.
+    Sirve aunque no haya pausas entre frases. Si una frase se repite (te equivocas y la vuelves a decir),
+    se queda con la última toma: la que queda entre esta frase y la siguiente."""
+    S, linea_de = [], []
+    for i, l in enumerate(lineas):
+        for tk in normal(l['texto']):
+            S.append(tk); linea_de.append(i)
+    T, palabra_de = [], []
+    for j, w in enumerate(palabras):
+        for tk in normal(w[2]):
+            T.append(tk); palabra_de.append(j)
+    sm = SequenceMatcher(None, S, T, autojunk=False)
+    casa = {}
+    for a, b, n in sm.get_matching_blocks():
+        for k in range(n):
+            casa.setdefault(linea_de[a + k], []).append(b + k)
+    rango = {}
+    for i, l in enumerate(lineas):
+        idx = casa.get(i, [])
+        largo = len(normal(l['texto']))
+        if largo and len(idx) / largo >= (0.5 if largo <= 4 else 0.35):
+            rango[i] = [min(idx), max(idx)]
+    # la última toma manda: busca otra versión entre el final de esta y el principio de la siguiente
+    orden = sorted(rango)
+    for n, i in enumerate(orden):
+        ref = normal(lineas[i]['texto'])
+        b = rango[i][1]
+        fin = rango[orden[n + 1]][0] if n + 1 < len(orden) else len(T)
+        mejor = None
+        for ini in range(b + 1, fin):
+            for L in range(max(1, int(len(ref) * 0.7)), int(len(ref) * 1.3) + 2):
+                if ini + L > fin:
+                    break
+                r = SequenceMatcher(None, ref, T[ini:ini + L], autojunk=False).ratio()
+                if r >= 0.75 and (mejor is None or ini > mejor[0] or r > mejor[2] + 0.1):
+                    mejor = (ini, ini + L - 1, r)
+        if mejor:
+            rango[i] = [mejor[0], mejor[1]]
+            lineas[i]['_repetida'] = True
+    # «repito 24 …»: lo bueno va después del último «repito»; ahí se busca la frase entera
+    MARCAS = {'repito', 'repetimos', 'repite', 'repita'}
+    for i, (a, b) in list(rango.items()):
+        m = max((k for k in range(a, b + 1) if T[k] in MARCAS), default=None)
+        if m is None:
+            continue
+        ref = normal(lineas[i]['texto'])
+        mejor = None
+        for ini in range(m + 1, b + 1):
+            for L in range(max(1, int(len(ref) * 0.6)), int(len(ref) * 1.3) + 2):
+                if ini + L - 1 > b:
+                    break
+                r = SequenceMatcher(None, ref, T[ini:ini + L], autojunk=False).ratio()
+                if mejor is None or r > mejor[2] + 1e-9:
+                    mejor = (ini, ini + L - 1, r)
+        if mejor:
+            rango[i] = [mejor[0], mejor[1]]
+            lineas[i]['_repetida'] = True
+    par = {}
+    for i, (a, b) in rango.items():
+        w0, w1 = palabras[palabra_de[a]], palabras[palabra_de[b]]
+        prev_fin = palabras[palabra_de[a] - 1][1] if palabra_de[a] > 0 else 0
+        sig_ini = palabras[palabra_de[b] + 1][0] if palabra_de[b] + 1 < len(palabras) else w1[1] + 1
+        texto = ' '.join(palabras[j][2] for j in range(palabra_de[a], palabra_de[b] + 1))
+        ini = max(w0[0] - 0.15, (prev_fin + w0[0]) / 2)
+        fin = min(w1[1] + 0.3, (w1[1] + sig_ini) / 2)
+        par[i] = ({'ini': ini, 'fin': fin, 'texto': texto}, parecido(lineas[i]['texto'], texto))
     return par
 
 
@@ -240,9 +363,17 @@ def main():
     pausa = np.zeros(int(SR_PROC * 3), np.float32)
     x = np.concatenate([q for p in partes for q in (p, pausa)])
     print(f'{len(x) / SR_PROC / 60:.1f} min de audio. Transcribiendo con whisper {a.modelo} (tarda)…', file=sys.stderr)
-    palabras = transcribir(x, a.modelo)
-    trozos = quitar_repitos(cortar(palabras, a.corte))
-    par = alinear(lineas, trozos)
+    import hashlib
+    cache = RAIZ / 'herramientas/tts' / ('palabras-' + hashlib.sha1(x[::97].tobytes()).hexdigest()[:12] + f'-{a.modelo}.json')
+    if cache.exists():
+        palabras = [tuple(w) for w in json.loads(cache.read_text(encoding='utf-8'))]
+        print('Transcripción ya hecha: la reutilizo.', file=sys.stderr)
+    else:
+        palabras = transcribir(x, a.modelo)
+        cache.parent.mkdir(parents=True, exist_ok=True)
+        cache.write_text(json.dumps(palabras, ensure_ascii=False), encoding='utf-8')
+    par = alinear_palabras(lineas, palabras)
+    trozos = []
 
     ir = sala(SR_PROC)
     sal = Path(a.salida)
@@ -254,8 +385,8 @@ def main():
         if i not in par:
             continue
         t, _ = par[i]
-        a0, b0 = int(max(0, t['ini'] - 0.25) * SR_PROC), int((t['fin'] + 0.45) * SR_PROC)
-        clip[l['clave']] = recortar(x[a0:b0], SR_PROC)
+        a0, b0 = int(max(0, t['ini']) * SR_PROC), int(t['fin'] * SR_PROC)
+        clip[l['clave']] = x[a0:b0]
 
     escritas, avisos = 0, []
     habs = {l['clave'][4:]: clip.get(l['clave']) for l in lineas if l['tipo'] == 'hab'}
@@ -268,7 +399,7 @@ def main():
             if not h:
                 avisos.append(f'{k}: no encuentro el hueco de la habitación')
                 continue
-            pre, post = c[:h[0] + int(0.12 * SR_PROC)], c[h[1] - int(0.1 * SR_PROC):]
+            pre, post = apretar(c[:h[0] + int(0.12 * SR_PROC)], SR_PROC), apretar(c[h[1] - int(0.1 * SR_PROC):], SR_PROC)
             for nombre, hv in habs.items():
                 if hv is None:
                     continue
@@ -277,21 +408,21 @@ def main():
                 indice[f'{k}_{nombre}'] = f'{k}_{nombre}.wav'
                 escritas += 1
             continue
-        guardar(procesar(c, a.tono, a.sala, ir), sal / f'{k}.wav')
+        guardar(procesar(apretar(c, SR_PROC), a.tono, a.sala, ir), sal / f'{k}.wav')
         indice[k] = f'{k}.wav'
         escritas += 1
     rindice.write_text(json.dumps(indice, ensure_ascii=False, indent=1), encoding='utf-8')
 
     # informe
     filas = ['# Informe de la voz de Tomás', '',
-             f'{len(trozos)} trozos, {sum(1 for t in trozos if t.get("descartado"))} descartados por «repito». '
+             f'{sum(1 for l in lineas if l.get("_repetida"))} frases repetidas (me quedo con la última toma). '
              f'{len(par)} de {len(lineas)} frases encontradas, {escritas} archivos escritos en voces/. '
              f'Tono {a.tono:+g} semitonos, sala {a.sala:g}.', '',
              '| # | Clave | Parecido | Lo que oyó whisper |', '|---|---|---|---|']
     for i, l in enumerate(lineas):
         if i in par:
             t, s = par[i]
-            marca = ' ⚠' if s < 0.6 else ''
+            marca = (' ⚠' if s < 0.6 else '') + (' ↻' if l.get('_repetida') else '')
             filas.append(f'| {i + 1} | {l["clave"]} | {s:.2f}{marca} | {t["texto"]} |')
         else:
             filas.append(f'| {i + 1} | {l["clave"]} | FALTA | — |')
