@@ -65,8 +65,7 @@ Puerta de F1: un asomo convincente en tu puerta y pasos creíbles al otro lado d
 - `ShapeUtils.triangulateShape` puede devolver triángulos mirando a -Y: se corrige el orden para que coincidan con la normal, si no la luz los deja negros.
 - `ShadowMaterial` con `depthWrite` tapaba el velo en bordes y dinteles: va sin escribir profundidad.
 - Pestaña en segundo plano: Chrome frena el bucle, no es un fallo.
-- Cadenas GLSL con saltos de línea: escribirlas con plantillas de texto (backticks); un `'...
-...'` partido rompe el módulo entero.
+- Cadenas GLSL con saltos de línea: escribirlas con plantillas de texto (backticks). Un salto de línea dentro de comillas simples rompe el módulo entero.
 - Distancias de la rejilla en Float64: con Float32 el redondeo vuelve a encolar celdas y la cola se desborda (salas «inalcanzables»).
 
 ## Regla
